@@ -1,0 +1,156 @@
+"use client";
+
+import { useState } from "react";
+import { GradeResults } from "@/components/grades/GradeResults";
+import { TermCard } from "@/components/grades/TermCard";
+import { Select } from "@/components/ui/Input";
+import { finalGrade, summarizeTerm } from "@/features/grades/calculations";
+import {
+  createDefaultGradebook,
+  createDefaultTerm,
+} from "@/features/grades/defaults";
+import {
+  TERMS,
+  type CategoryState,
+  type GradebookState,
+  type GradeSubject,
+  type TermKey,
+} from "@/features/grades/types";
+
+export function GradeCalculator({
+  subjects,
+  initialSubjectId,
+}: {
+  subjects: GradeSubject[];
+  initialSubjectId?: string;
+}) {
+  const [subjectId, setSubjectId] = useState(() => {
+    if (initialSubjectId && subjects.some((s) => s.id === initialSubjectId)) {
+      return initialSubjectId;
+    }
+    return subjects[0]?.id ?? "";
+  });
+
+  // Session-only by design: everything lives in this component's state and
+  // resets when the page unmounts or reloads.
+  const [books, setBooks] = useState<Record<string, GradebookState>>(() =>
+    Object.fromEntries(
+      subjects.map((subject) => [subject.id, createDefaultGradebook()]),
+    ),
+  );
+
+  const activeSubject = subjects.find((subject) => subject.id === subjectId);
+  const activeBook = books[subjectId] ?? createDefaultGradebook();
+
+  const updateBook = (
+    updater: (book: GradebookState) => GradebookState,
+  ) => {
+    setBooks((previous) => ({
+      ...previous,
+      [subjectId]: updater(previous[subjectId] ?? createDefaultGradebook()),
+    }));
+  };
+
+  const updateCategory = (
+    term: TermKey,
+    categoryId: string,
+    patch: Partial<CategoryState>,
+  ) => {
+    updateBook((book) => ({
+      ...book,
+      [term]: book[term].map((category) =>
+        category.id === categoryId ? { ...category, ...patch } : category,
+      ),
+    }));
+  };
+
+  const updateScore = (
+    term: TermKey,
+    categoryId: string,
+    index: number,
+    value: string,
+  ) => {
+    updateBook((book) => ({
+      ...book,
+      [term]: book[term].map((category) =>
+        category.id === categoryId
+          ? {
+              ...category,
+              scores: category.scores.map((score, scoreIndex) =>
+                scoreIndex === index ? value : score,
+              ),
+            }
+          : category,
+      ),
+    }));
+  };
+
+  const resetTerm = (term: TermKey) => {
+    updateBook((book) => ({ ...book, [term]: createDefaultTerm() }));
+  };
+
+  const midterms = summarizeTerm(activeBook.midterms);
+  const finals = summarizeTerm(activeBook.finals);
+  const overall = finalGrade(midterms.grade, finals.grade);
+
+  return (
+    <div>
+      <div className="card mb-4 p-4">
+        <div className="flex items-center gap-3">
+          <span
+            className="size-2.5 shrink-0 rounded-full"
+            style={{ backgroundColor: activeSubject?.color ?? "#FFCC00" }}
+          />
+          <div className="min-w-0 flex-1">
+            <label
+              htmlFor="grade-subject"
+              className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-ink-muted"
+            >
+              Subject
+            </label>
+            <Select
+              id="grade-subject"
+              value={subjectId}
+              onChange={(event) => setSubjectId(event.target.value)}
+              className="h-11 py-0"
+            >
+              {subjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.classCode ? `[${subject.classCode}] ` : ""}
+                  {subject.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
+        <p className="mt-2 text-[11px] text-ink-muted">
+          Session only — scores reset when you leave or reload this page.
+        </p>
+      </div>
+
+      <GradeResults midterms={midterms} finals={finals} final={overall} />
+
+      {TERMS.map((term) => (
+        <TermCard
+          key={term}
+          term={term}
+          categories={activeBook[term]}
+          summary={term === "midterms" ? midterms : finals}
+          onCategoryChange={(categoryId, patch) =>
+            updateCategory(term, categoryId, patch)
+          }
+          onScoreChange={(categoryId, index, value) =>
+            updateScore(term, categoryId, index, value)
+          }
+          onReset={() => resetTerm(term)}
+        />
+      ))}
+
+      <p className="px-1 pb-2 text-[11px] leading-relaxed text-ink-muted">
+        Each activity is worth its category percentage divided by the quantity
+        (30% across 3 quizzes = 10% each). Blank cells are excluded, so the
+        grade is a running average of what has been encoded so far.
+      </p>
+    </div>
+  );
+}

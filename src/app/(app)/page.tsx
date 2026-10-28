@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, BookOpen, ListTodo, CalendarClock, Inbox, User } from "lucide-react";
+import { Plus, BookOpen, ListTodo, CalendarClock, Inbox, User, Calculator } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { SessionExpired } from "@/components/auth/SessionExpired";
@@ -68,9 +68,21 @@ export default async function DashboardPage() {
         title={`${greeting(now)}, ${(user.name ?? "there").split(" ")[0]} 👋`}
         subtitle={now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
         action={
-          <Link href="/profile" className="flex size-10 items-center justify-center rounded-full bg-ink/5 text-ink transition hover:bg-ink/10 dark:bg-ink-inverse/10 dark:text-ink-inverse dark:hover:bg-ink-inverse/15">
-            <User className="size-5" />
-          </Link>
+          <>
+            <Link
+              href="/grades"
+              className="flex size-10 items-center justify-center rounded-full bg-ink/5 text-ink transition hover:bg-ink/10 dark:bg-ink-inverse/10 dark:text-ink-inverse dark:hover:bg-ink-inverse/15"
+              aria-label="Grade calculator"
+            >
+              <Calculator className="size-5" />
+            </Link>
+            <Link
+              href="/profile"
+              className="flex size-10 items-center justify-center rounded-full bg-ink/5 text-ink transition hover:bg-ink/10 dark:bg-ink-inverse/10 dark:text-ink-inverse dark:hover:bg-ink-inverse/15"
+            >
+              <User className="size-5" />
+            </Link>
+          </>
         }
       />
 

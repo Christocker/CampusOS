@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Pencil, Trash2, Check, Plus } from "lucide-react";
+import { ArrowLeft, Pencil, Trash2, Check, Plus, Calculator } from "lucide-react";
 import { TaskCard } from "@/components/tasks/TaskCard";
 import { SubjectFormModal } from "@/components/subjects/SubjectFormModal";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -56,6 +56,14 @@ export function SubjectDetail({
           <ArrowLeft className="size-5" />
         </Link>
         <div className="flex gap-2">
+          <Link
+            href={`/grades?subject=${subject.id}`}
+            className="flex items-center gap-1.5 rounded-full bg-ink/5 px-3 text-xs font-medium text-ink dark:bg-ink-inverse/10 dark:text-ink-inverse"
+            aria-label="Open grade calculator for this subject"
+          >
+            <Calculator className="size-3.5" />
+            Grades
+          </Link>
           <button
             disabled={enrollPending}
             onClick={toggleEnroll}
