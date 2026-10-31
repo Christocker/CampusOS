@@ -60,13 +60,14 @@ export function TermTable({
                     {category.name}
                   </span>
                   <span className="block text-[10px] font-normal text-ink-muted">
-                    out of {formatCompact(categoryMax(category))}
+                    each out of {formatCompact(categoryMax(category))}
                   </span>
                 </th>
 
                 {Array.from({ length: ACTIVITY_COLUMNS }, (_, index) => {
                   const active = index < quantity;
                   const invalid = active && isScoreInvalid(category, index);
+                  const max = categoryMax(category);
 
                   return (
                     <td key={index} className="px-0.5 py-1">
@@ -74,6 +75,8 @@ export function TermTable({
                         type="text"
                         inputMode="decimal"
                         aria-label={`${category.name} activity ${index + 1}`}
+                        title={`Enter a score out of ${formatCompact(max)}`}
+                        placeholder="—"
                         value={category.scores[index] ?? ""}
                         disabled={!active}
                         onChange={(event) =>
@@ -84,12 +87,12 @@ export function TermTable({
                           )
                         }
                         className={cn(
-                          "h-8 w-full rounded-md border bg-transparent px-0 text-center text-[13px] outline-none transition",
-                          "focus:border-primary focus:bg-white focus:ring-2 focus:ring-primary/20 dark:focus:bg-card-dark",
-                          active
-                            ? "border-transparent hover:border-border-light dark:hover:border-border-dark"
-                            : "cursor-not-allowed border-transparent opacity-30",
-                          invalid && "border-danger/60 bg-danger/5 text-danger",
+                          "h-9 w-full rounded-lg border bg-white px-0 text-center text-[13px] outline-none transition",
+                          "border-border-light text-ink shadow-sm placeholder:text-ink-muted/40",
+                          "hover:border-ink/20 focus:border-primary focus:ring-2 focus:ring-primary/20",
+                          "dark:border-border-dark dark:bg-card-dark dark:text-ink-inverse dark:hover:border-ink-inverse/30",
+                          !active && "cursor-not-allowed opacity-30",
+                          invalid && "border-danger bg-danger/5 text-danger",
                         )}
                       />
                     </td>

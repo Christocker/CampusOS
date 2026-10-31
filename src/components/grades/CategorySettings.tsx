@@ -26,14 +26,14 @@ export function CategorySettings({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[440px] border-collapse text-sm">
+      <table className="w-full min-w-[460px] border-collapse text-sm">
         <thead>
           <tr className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
             <th className="py-1.5 pl-4 pr-2 text-left">Category</th>
             <th className="px-1 py-1.5 text-center">Weight %</th>
             <th className="px-1 py-1.5 text-center">Qty</th>
-            <th className="px-1 py-1.5 text-center">Per activity</th>
-            <th className="py-1.5 pl-1 pr-4 text-center">Max</th>
+            <th className="px-1 py-1.5 text-center">% each</th>
+            <th className="py-1.5 pl-1 pr-4 text-center">Max score</th>
           </tr>
         </thead>
         <tbody>
@@ -93,6 +93,14 @@ export function CategorySettings({
           ))}
         </tbody>
       </table>
+      <p className="px-4 pb-2 pt-2 text-[11px] leading-relaxed text-ink-muted">
+        <span className="font-medium text-ink dark:text-ink-inverse">
+          Max score
+        </span>{" "}
+        is the highest possible score for one activity in that category — for
+        example, 50 for a quiz graded out of 50. Leave it at 100 for
+        percentage-based work.
+      </p>
     </div>
   );
 }
