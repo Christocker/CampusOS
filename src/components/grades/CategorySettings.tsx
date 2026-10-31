@@ -26,14 +26,13 @@ export function CategorySettings({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[460px] border-collapse text-sm">
+      <table className="w-full min-w-[380px] border-collapse text-sm">
         <thead>
           <tr className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
             <th className="py-1.5 pl-4 pr-2 text-left">Category</th>
             <th className="px-1 py-1.5 text-center">Weight %</th>
             <th className="px-1 py-1.5 text-center">Qty</th>
-            <th className="px-1 py-1.5 text-center">% each</th>
-            <th className="py-1.5 pl-1 pr-4 text-center">Max score</th>
+            <th className="py-1.5 pl-1 pr-4 text-center">% each</th>
           </tr>
         </thead>
         <tbody>
@@ -75,31 +74,14 @@ export function CategorySettings({
               <td className="whitespace-nowrap px-1 py-1 text-center text-[13px] font-semibold">
                 {formatPercent(perActivityWeight(category))}
               </td>
-              <td className="py-1 pl-1 pr-4 text-center">
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  aria-label={`${category.name} maximum score`}
-                  value={category.maxScore}
-                  onChange={(event) =>
-                    onCategoryChange(category.id, {
-                      maxScore: sanitizeDecimal(event.target.value),
-                    })
-                  }
-                  className={cn(fieldClass)}
-                />
-              </td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="px-4 pb-2 pt-2 text-[11px] leading-relaxed text-ink-muted">
-        <span className="font-medium text-ink dark:text-ink-inverse">
-          Max score
-        </span>{" "}
-        is the highest possible score for one activity in that category — for
-        example, 50 for a quiz graded out of 50. Leave it at 100 for
-        percentage-based work.
+        <span className="font-medium text-ink dark:text-ink-inverse">Qty</span>{" "}
+        is the number of activities in that category. Each active activity is
+        worth the same share of the category&apos;s weight.
       </p>
     </div>
   );

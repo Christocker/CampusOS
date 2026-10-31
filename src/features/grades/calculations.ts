@@ -26,8 +26,8 @@ export function categoryQuantity(category: CategoryState): number {
   return Math.min(ACTIVITY_COLUMNS, Math.max(1, whole));
 }
 
-export function categoryMax(category: CategoryState): number {
-  const max = toNumber(category.maxScore);
+export function activityMax(category: CategoryState, index: number): number {
+  const max = toNumber(category.activities[index]?.max ?? "");
   return max !== null && max > 0 ? max : 100;
 }
 
@@ -37,11 +37,11 @@ export function perActivityWeight(category: CategoryState): number {
 }
 
 export function isScoreInvalid(category: CategoryState, index: number): boolean {
-  const raw = category.scores[index];
-  if (raw === undefined || raw.trim() === "") return false;
+  const raw = category.activities[index]?.score ?? "";
+  if (raw.trim() === "") return false;
   const score = toNumber(raw);
   if (score === null) return true;
-  return score < 0 || score > categoryMax(category);
+  return score < 0 || score > activityMax(category, index);
 }
 
 /** A single activity normalized to a percentage, or null when blank. */
@@ -50,9 +50,9 @@ export function activityPercent(
   index: number,
 ): number | null {
   if (isScoreInvalid(category, index)) return null;
-  const score = toNumber(category.scores[index] ?? "");
+  const score = toNumber(category.activities[index]?.score ?? "");
   if (score === null) return null;
-  return (score / categoryMax(category)) * 100;
+  return (score / activityMax(category, index)) * 100;
 }
 
 /** Average of encoded activities. Blank activities are excluded. */

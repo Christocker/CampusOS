@@ -17,6 +17,7 @@ export function TermCard({
   summary,
   onCategoryChange,
   onScoreChange,
+  onMaxChange,
   onReset,
 }: {
   term: TermKey;
@@ -27,6 +28,11 @@ export function TermCard({
     patch: Partial<CategoryState>,
   ) => void;
   onScoreChange: (
+    categoryId: string,
+    index: number,
+    value: string,
+  ) => void;
+  onMaxChange: (
     categoryId: string,
     index: number,
     value: string,
@@ -63,17 +69,21 @@ export function TermCard({
       <div className="mx-4 mb-3 flex items-start gap-2 rounded-lg bg-primary/10 px-3 py-2 text-[11px] leading-relaxed text-ink/80 dark:text-ink-inverse/80">
         <Info className="mt-0.5 size-3.5 shrink-0 text-primary" />
         <p>
-          Type each score into a box below. Each box is out of that
-          category&apos;s <span className="font-semibold">Max score</span>, set
-          underneath the table. Blank boxes are ignored.
+          Type each score in the top box and its max in the small box
+          underneath — for example <span className="font-semibold">45 / 50</span>.
+          Every activity can have a different max. Blank scores are ignored.
         </p>
       </div>
 
-      <TermTable categories={categories} onScoreChange={onScoreChange} />
+      <TermTable
+        categories={categories}
+        onScoreChange={onScoreChange}
+        onMaxChange={onMaxChange}
+      />
 
       <div className="flex items-center justify-between px-4 pb-1 pt-3">
         <h3 className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
-          Weights &amp; max scores
+          Weights &amp; quantities
         </h3>
         <button
           type="button"

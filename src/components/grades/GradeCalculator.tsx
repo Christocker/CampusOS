@@ -11,6 +11,7 @@ import {
 } from "@/features/grades/defaults";
 import {
   TERMS,
+  type ActivityState,
   type CategoryState,
   type GradebookState,
   type GradeSubject,
@@ -64,11 +65,11 @@ export function GradeCalculator({
     }));
   };
 
-  const updateScore = (
+  const updateActivity = (
     term: TermKey,
     categoryId: string,
     index: number,
-    value: string,
+    patch: Partial<ActivityState>,
   ) => {
     updateBook((book) => ({
       ...book,
@@ -76,13 +77,31 @@ export function GradeCalculator({
         category.id === categoryId
           ? {
               ...category,
-              scores: category.scores.map((score, scoreIndex) =>
-                scoreIndex === index ? value : score,
+              activities: category.activities.map((activity, activityIndex) =>
+                activityIndex === index ? { ...activity, ...patch } : activity,
               ),
             }
           : category,
       ),
     }));
+  };
+
+  const updateScore = (
+    term: TermKey,
+    categoryId: string,
+    index: number,
+    value: string,
+  ) => {
+    updateActivity(term, categoryId, index, { score: value });
+  };
+
+  const updateMax = (
+    term: TermKey,
+    categoryId: string,
+    index: number,
+    value: string,
+  ) => {
+    updateActivity(term, categoryId, index, { max: value });
   };
 
   const resetTerm = (term: TermKey) => {
@@ -142,14 +161,18 @@ export function GradeCalculator({
           onScoreChange={(categoryId, index, value) =>
             updateScore(term, categoryId, index, value)
           }
+          onMaxChange={(categoryId, index, value) =>
+            updateMax(term, categoryId, index, value)
+          }
           onReset={() => resetTerm(term)}
         />
       ))}
 
       <p className="px-1 pb-2 text-[11px] leading-relaxed text-ink-muted">
-        Each activity is worth its category percentage divided by the quantity
-        (30% across 3 quizzes = 10% each). Blank cells are excluded, so the
-        grade is a running average of what has been encoded so far.
+        Each activity is scored against its own max, then worth its category
+        percentage divided by the quantity (30% across 3 quizzes = 10% each).
+        Blank scores are excluded, so the grade is a running average of what
+        has been encoded so far.
       </p>
     </div>
   );

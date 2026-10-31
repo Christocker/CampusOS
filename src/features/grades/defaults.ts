@@ -44,8 +44,10 @@ export function createDefaultTerm(): TermState {
     name: category.name,
     weight: String(category.weight),
     quantity: String(category.quantity),
-    maxScore: "100",
-    scores: Array.from({ length: ACTIVITY_COLUMNS }, () => ""),
+    activities: Array.from({ length: ACTIVITY_COLUMNS }, () => ({
+      score: "",
+      max: "100",
+    })),
   }));
 }
 
