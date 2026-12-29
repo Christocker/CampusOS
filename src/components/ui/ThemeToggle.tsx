@@ -1,27 +1,42 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
-import { cn } from "@/lib/utils";
+import { Icon } from "@/components/ui/Icon";
+import { roundClass } from "@/components/ui/Button";
+import { Segmented } from "@/components/ui/Segmented";
 
-export function ThemeToggle({ className }: { className?: string }) {
-  const { resolvedTheme, setTheme } = useTheme();
+function useMounted() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  return mounted;
+}
 
-  const isDark = resolvedTheme === "dark";
-
+export function ThemeToggle() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDark = useMounted() && resolvedTheme === "dark";
   return (
-    <button
-      aria-label="Toggle theme"
-      onClick={() => setTheme(isDark ? "light" : "dark")}
-      className={cn(
-        "flex size-10 items-center justify-center rounded-full bg-ink/5 text-ink transition hover:bg-ink/10 dark:bg-ink-inverse/10 dark:text-ink-inverse dark:hover:bg-ink-inverse/15",
-        className,
-      )}
-    >
-      {mounted && isDark ? <Sun className="size-5" /> : <Moon className="size-5" />}
+    <button type="button" aria-label="Toggle theme" onClick={() => setTheme(isDark ? "light" : "dark")} className={roundClass}>
+      <Icon key={String(isDark)} name={isDark ? "sun" : "moon"} className="rise size-[21px]" />
     </button>
+  );
+}
+
+const THEMES = [
+  { value: "system", label: "Auto" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+] as const;
+
+export function ThemePicker() {
+  const { theme, setTheme } = useTheme();
+  const mounted = useMounted();
+  return (
+    <Segmented
+      label="Appearance"
+      options={THEMES}
+      value={mounted ? (theme as (typeof THEMES)[number]["value"]) : undefined}
+      onChange={setTheme}
+    />
   );
 }

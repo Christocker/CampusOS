@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
-import { SessionExpired } from "@/components/auth/SessionExpired";
-import { ScreenHeader } from "@/components/layout/ScreenHeader";
+import { getEnrolledSubjectIds } from "@/lib/enrollment";
 import { initials } from "@/lib/utils";
-import { BookOpen, ListTodo, CheckCircle2, Shield } from "lucide-react";
+import { SessionExpired } from "@/components/auth/SessionExpired";
+import { Screen, SectionTitle } from "@/components/layout/Screen";
 import { EmailForm } from "@/components/profile/EmailForm";
 import { SignOutForm } from "@/components/profile/SignOutForm";
-import { getEnrolledSubjectIds } from "@/lib/enrollment";
+import { GlassIcon, Icon, type IconName, type Tone } from "@/components/ui/Icon";
+import { ThemePicker } from "@/components/ui/ThemeToggle";
 
 export default async function ProfilePage() {
   const user = await requireUser();
@@ -20,47 +21,48 @@ export default async function ProfilePage() {
     prisma.taskCompletion.count({ where: { userId: user.id, completed: true } }),
   ]);
 
-  const stats = [
-    { label: "Subjects enrolled", value: enrolledIds.length, icon: BookOpen },
-    { label: "My tasks", value: myTasks, icon: ListTodo },
-    { label: "Completed by me", value: myDone, icon: CheckCircle2 },
+  const stats: { label: string; value: number; icon: IconName; tone: Tone }[] = [
+    { label: "Subjects enrolled", value: enrolledIds.length, icon: "book", tone: "blue" },
+    { label: "My tasks", value: myTasks, icon: "tasks", tone: "orange" },
+    { label: "Completed by me", value: myDone, icon: "check", tone: "brand" },
   ];
 
   return (
-    <div className="space-y-4">
-      <ScreenHeader title="Profile" />
-
-      <div className="card flex flex-col items-center p-6 text-center">
-        <div className="flex size-20 items-center justify-center rounded-full bg-primary text-2xl font-semibold text-ink">
-          {initials(user.name ?? "")}
+    <Screen title="Profile">
+      <div className="glass flex items-center gap-4 p-5">
+        <span className="glass-icon size-[72px] !rounded-full text-[26px] font-bold [--hi:#3DC583] [--lo:#00693A]">
+          <span className="relative">{initials(user.name ?? "")}</span>
+        </span>
+        <div className="min-w-0">
+          <h2 className="truncate text-[22px] font-bold tracking-tight">{user.name}</h2>
+          <p className="truncate text-[15px] text-muted">{user.email}</p>
         </div>
-        <h2 className="mt-3 text-xl font-semibold">{user.name}</h2>
-        <p className="text-sm text-ink-muted">{user.email}</p>
       </div>
 
-      <EmailForm currentEmail={user.email ?? ""} />
-
-      <div className="card divide-y divide-separator-light overflow-hidden dark:divide-separator-dark">
+      <div className="glass rows overflow-hidden">
         {stats.map((s) => (
-          <div key={s.label} className="flex items-center gap-3 px-4 py-3">
-            <s.icon className="size-5 text-primary" />
-            <span className="flex-1 text-note-body">{s.label}</span>
-            <span className="text-note-headline">{s.value}</span>
+          <div key={s.label} className="flex items-center gap-3.5 px-4 py-3">
+            <GlassIcon name={s.icon} tone={s.tone} />
+            <span className="flex-1 text-[16px]">{s.label}</span>
+            <span className="text-[17px] font-semibold tabular-nums text-muted">{s.value}</span>
           </div>
         ))}
+        {user.role === "ADMIN" && (
+          <Link href="/admin" className="press-row flex items-center gap-3.5 px-4 py-3">
+            <GlassIcon name="shield" tone="gray" />
+            <span className="flex-1 text-[16px]">Admin</span>
+            <Icon name="right" className="size-4 text-muted" />
+          </Link>
+        )}
       </div>
 
-      {user.role === "ADMIN" && (
-        <Link
-          href="/admin"
-          className="card flex items-center gap-3 px-4 py-3 transition active:bg-ink/5 dark:active:bg-ink-inverse/10"
-        >
-          <Shield className="size-5 text-primary" />
-          <span className="text-note-body font-medium">Admin Dashboard</span>
-        </Link>
-      )}
+      <section>
+        <SectionTitle>Appearance</SectionTitle>
+        <ThemePicker />
+      </section>
 
+      <EmailForm currentEmail={user.email ?? ""} />
       <SignOutForm />
-    </div>
+    </Screen>
   );
 }

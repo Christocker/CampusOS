@@ -24,22 +24,22 @@ export function TermTable({
   onMaxChange: (categoryId: string, index: number, value: string) => void;
 }) {
   return (
-    <div className="overflow-x-auto border-y border-border-light/60 dark:border-border-dark/60">
-      <table className="w-full min-w-[700px] border-collapse text-sm">
+    <div className="overflow-x-auto border-y-[0.5px] border-line">
+      <table className="w-full min-w-[880px] border-collapse">
         <thead>
           <tr>
-            <th className="sticky left-0 z-10 border-r border-border-light/60 bg-card-light px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-ink-muted dark:border-border-dark/60 dark:bg-card-dark">
+            <th className="sticky left-0 z-10 bg-solid py-2.5 pl-5 pr-3 text-left text-[13px] font-medium text-muted">
               Category
             </th>
             {Array.from({ length: ACTIVITY_COLUMNS }, (_, index) => (
               <th
                 key={index}
-                className="w-12 px-0.5 py-2 text-center text-[10px] font-semibold text-ink-muted"
+                className="w-[68px] px-1 py-2.5 text-center text-[13px] font-medium text-muted"
               >
                 {index + 1}
               </th>
             ))}
-            <th className="w-16 px-3 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
+            <th className="w-20 px-3 py-2.5 text-center text-[13px] font-medium text-muted">
               Grade
             </th>
           </tr>
@@ -52,16 +52,16 @@ export function TermTable({
             return (
               <tr
                 key={category.id}
-                className="border-t border-border-light/60 dark:border-border-dark/60"
+                className="border-t-[0.5px] border-line"
               >
                 <th
                   scope="row"
-                  className="sticky left-0 z-10 border-r border-border-light/60 bg-card-light px-3 py-1.5 text-left font-medium dark:border-border-dark/60 dark:bg-card-dark"
+                  className="sticky left-0 z-10 bg-solid py-2 pl-5 pr-3 text-left font-medium"
                 >
-                  <span className="block whitespace-nowrap text-[13px]">
+                  <span className="block whitespace-nowrap text-[15px]">
                     {category.name}
                   </span>
-                  <span className="block text-[10px] font-normal text-ink-muted">
+                  <span className="block text-[12px] font-normal text-muted">
                     score / max
                   </span>
                 </th>
@@ -73,7 +73,7 @@ export function TermTable({
                   const max = activityMax(category, index);
 
                   return (
-                    <td key={index} className="px-0.5 py-1">
+                    <td key={index} className="px-1 py-2">
                       <input
                         type="text"
                         inputMode="decimal"
@@ -90,16 +90,12 @@ export function TermTable({
                           )
                         }
                         className={cn(
-                          "h-8 w-full rounded-lg border bg-white px-0 text-center text-[13px] outline-none transition",
-                          "border-border-light text-ink shadow-sm placeholder:text-ink-muted/40",
-                          "hover:border-ink/20 focus:border-primary focus:ring-2 focus:ring-primary/20",
-                          "dark:border-border-dark dark:bg-card-dark dark:text-ink-inverse dark:hover:border-ink-inverse/30",
-                          !active && "cursor-not-allowed opacity-30",
-                          invalid && "border-danger bg-danger/5 text-danger",
+                          "cell h-11 w-full",
+                          invalid && "text-danger ring-2 ring-inset ring-danger/70",
                         )}
                       />
-                      <div className="mt-0.5 flex items-center justify-center gap-0.5">
-                        <span className="text-[10px] text-ink-muted">/</span>
+                      <div className="mt-1 flex items-center justify-center gap-1">
+                        <span className="text-[13px] text-muted">/</span>
                         <input
                           type="text"
                           inputMode="decimal"
@@ -115,19 +111,14 @@ export function TermTable({
                               sanitizeDecimal(event.target.value),
                             )
                           }
-                          className={cn(
-                            "h-6 w-9 rounded-md border border-border-light bg-white px-0 text-center text-[10px] text-ink-muted outline-none transition",
-                            "placeholder:text-ink-muted/40 hover:border-ink/20 focus:border-primary focus:text-ink focus:ring-2 focus:ring-primary/20",
-                            "dark:border-border-dark dark:bg-card-dark dark:text-ink-inverse/70 dark:hover:border-ink-inverse/30 dark:focus:text-ink-inverse",
-                            !active && "cursor-not-allowed opacity-30",
-                          )}
+                          className="cell h-9 w-[52px] text-muted"
                         />
                       </div>
                     </td>
                   );
                 })}
 
-                <td className="px-3 py-1.5 text-center text-[13px] font-semibold">
+                <td className="px-3 py-2 text-center text-[16px] font-bold tabular-nums">
                   {formatNumber(grade)}
                 </td>
               </tr>

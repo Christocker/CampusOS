@@ -14,7 +14,7 @@ A free, self-hosted **student operating system** for managing academic life — 
 - **Tasks** — full CRUD with priority, status, deadlines, and one-tap completion.
 - **Calendar** — month / week / day views combining tasks and events.
 - **Groups** — create/join groups, invite by email, share tasks, and comment.
-- **Design system** — Inter typography, light/dark mode, glassmorphism, Framer Motion animations, mobile-first bottom navigation.
+- **Design system** — iOS-style glass in La Salle green, light/dark mode, CSS-only animations, floating tab bar on phones and sidebar on desktops.
 - **PWA-ready** — installable via `manifest.webmanifest`.
 
 ---
@@ -25,7 +25,7 @@ A free, self-hosted **student operating system** for managing academic life — 
 | ---------- | --------------------------------------- |
 | Framework  | Next.js 15 (App Router) + React 19      |
 | Language   | TypeScript (strict)                     |
-| Styling    | Tailwind CSS v3 + Framer Motion         |
+| Styling    | Tailwind CSS v3 + CSS animations         |
 | Database   | PostgreSQL + Prisma                     |
 | Auth       | Auth.js v5 (Credentials + JWT)          |
 | Validation | Zod                                     |
@@ -33,7 +33,27 @@ A free, self-hosted **student operating system** for managing academic life — 
 
 ---
 
-## Quick Start (Docker — recommended)
+## Run on your laptop (lightest)
+
+Postgres runs in Docker and the app runs directly, which needs far less memory than building the Docker image.
+
+```bash
+npm install
+cp .env.example .env          # first time only; fill in AUTH_SECRET
+npm run build                 # first time, and after code changes
+npm run laptop                # starts the database, applies migrations, serves http://localhost:3000
+npm run create-admin          # in a second terminal, first time only: creates your admin account
+```
+
+Your data lives in the `campusos_pgdata` Docker volume. `docker compose down` keeps it; `docker compose down -v` **deletes** it. Back it up with:
+
+```bash
+docker compose exec -T db pg_dump -U campusos -Fc campusos > campusos-backup.dump
+```
+
+---
+
+## Quick Start (everything in Docker)
 
 ```bash
 # 1. Configure environment
@@ -43,13 +63,11 @@ cp .env.example .env
 # 2. Start the stack (Postgres + app)
 docker compose up -d --build
 
-# 3. Apply the database schema
-docker compose exec app npx prisma migrate deploy
-
-# 4. (Optional) Seed demo data
+# 3. (Optional) Seed demo data. Creates an admin with a well-known password:
+#    never do this on an instance other people can reach.
 docker compose exec app npx prisma db seed
 
-# 5. Open http://localhost:3000
+# 4. Open http://localhost:3000
 ```
 
 The app is now running locally at http://localhost:3000.

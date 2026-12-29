@@ -1,121 +1,76 @@
 "use client";
 
 import { Modal } from "@/components/ui/Modal";
-import { Input, Textarea, Select, Label } from "@/components/ui/Input";
-import { Button } from "@/components/ui/Button";
-import { useActionState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { FieldError, FormError, Input, Label, Select, Textarea } from "@/components/ui/Input";
+import { SheetActions } from "@/components/ui/FormSheet";
+import { Icon } from "@/components/ui/Icon";
+import { useFormSheet } from "@/hooks/useFormSheet";
 import { createSubjectAction, updateSubjectAction } from "@/features/subjects/actions";
-import type { ActionState } from "@/features/shared/validations";
 import { SUBJECT_COLORS } from "@/lib/constants";
 import type { Subject } from "@prisma/client";
-import { cn } from "@/lib/utils";
-import { Check } from "lucide-react";
 
-const initial: ActionState = {};
-
-export function SubjectFormModal({
-  open,
-  onClose,
-  subject,
-}: {
-  open: boolean;
-  onClose: () => void;
-  subject?: Subject;
-}) {
-  const isEdit = !!subject;
-  const [state, formAction, pending] = useActionState(
-    isEdit ? updateSubjectAction.bind(null, subject!.id) : createSubjectAction,
-    initial,
+export function SubjectFormModal({ onClose, subject }: { onClose: () => void; subject?: Subject }) {
+  const { state, formAction, pending, sheet, close } = useFormSheet(
+    subject ? updateSubjectAction.bind(null, subject.id) : createSubjectAction,
   );
-  const router = useRouter();
-
-  useEffect(() => {
-    if (state.ok) {
-      router.refresh();
-      onClose();
-    }
-  }, [state.ok, onClose, router]);
 
   return (
-    <Modal open={open} onClose={onClose} title={isEdit ? "Edit subject" : "New subject"}>
-      <form action={formAction} className="space-y-4">
+    <Modal ref={sheet} onClose={onClose} title={subject ? "Edit subject" : "New subject"}>
+      <form action={formAction} className="flex flex-col gap-4">
         <div>
           <Label htmlFor="name">Name</Label>
           <Input id="name" name="name" defaultValue={subject?.name} placeholder="e.g. DIGITAL ELECTRONICS" autoCapitalize="characters" maxLength={60} required />
-          {state.fieldErrors?.name && (
-            <p className="mt-1 text-xs text-danger">{state.fieldErrors.name[0]}</p>
-          )}
+          <FieldError errors={state.fieldErrors?.name} />
         </div>
-
         <div>
           <Label htmlFor="classCode">Class ID</Label>
           <Input id="classCode" name="classCode" defaultValue={subject?.classCode ?? ""} placeholder="e.g. 1111" autoCapitalize="characters" inputMode="numeric" maxLength={20} />
         </div>
-
         <div className="grid grid-cols-2 gap-3">
-          <div>
+          <div className="min-w-0">
             <Label htmlFor="professor">Professor</Label>
             <Input id="professor" name="professor" defaultValue={subject?.professor ?? ""} placeholder="DR. SMITH" autoCapitalize="characters" maxLength={80} />
           </div>
-          <div>
+          <div className="min-w-0">
             <Label htmlFor="semester">Semester</Label>
             <Select id="semester" name="semester" defaultValue={subject?.semester ?? ""}>
-              <option value="">Select...</option>
+              <option value="">Select…</option>
               <option value="1st Sem">1st Sem</option>
               <option value="2nd Sem">2nd Sem</option>
               <option value="Special Term">Special Term</option>
             </Select>
           </div>
         </div>
-
-        <div>
-          <Label>Color</Label>
-          <div className="flex flex-wrap gap-3">
-            {SUBJECT_COLORS.map((c) => {
-              return (
-                <label key={c} className="relative cursor-pointer">
-                  <input
-                    type="radio"
-                    name="color"
-                    value={c}
-                    defaultChecked={(subject?.color ?? "#007AFF") === c}
-                    className="peer sr-only"
-                  />
-                  <span
-                    className={cn(
-                      "flex size-10 items-center justify-center rounded-full transition-all",
-                      "ring-offset-2 ring-offset-card-light dark:ring-offset-card-dark",
-                      "peer-checked:ring-[3px] peer-checked:ring-white peer-checked:scale-110 peer-checked:shadow-lg",
-                      "ring-0 hover:scale-105",
-                    )}
-                    style={{ backgroundColor: c }}
-                  >
-                    <Check className="size-5 text-white drop-shadow-md opacity-0 peer-checked:opacity-100 transition-opacity" strokeWidth={3} />
-                  </span>
-                </label>
-              );
-            })}
+        <fieldset>
+          <legend className="mb-2 px-1 text-[13px] font-medium text-muted">Color</legend>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] justify-items-center gap-2">
+            {SUBJECT_COLORS.map((c) => (
+              <label key={c} className="relative cursor-pointer">
+                <input
+                  type="radio"
+                  name="color"
+                  value={c}
+                  aria-label={c}
+                  defaultChecked={(subject?.color ?? "#007AFF") === c}
+                  className="peer absolute inset-0 opacity-0"
+                />
+                <span
+                  className="press flex size-11 items-center justify-center rounded-full text-white opacity-90 shadow-[inset_0_1.5px_1px_rgb(255_255_255/0.5),inset_0_-4px_8px_-3px_rgb(0_0_0/0.25)] peer-checked:opacity-100 peer-checked:ring-[3px] peer-checked:ring-ink/80 peer-checked:ring-offset-2 peer-checked:ring-offset-[var(--sheet-bg)] peer-focus-visible:ring-[3px] peer-focus-visible:ring-tint [&>svg]:opacity-0 peer-checked:[&>svg]:opacity-100"
+                  style={{ backgroundColor: c }}
+                >
+                  <Icon name="check" strokeWidth={3.2} />
+                </span>
+              </label>
+            ))}
           </div>
-        </div>
-
+          <FieldError errors={state.fieldErrors?.color} />
+        </fieldset>
         <div>
           <Label htmlFor="description">Description</Label>
           <Textarea id="description" name="description" defaultValue={subject?.description ?? ""} placeholder="OPTIONAL" autoCapitalize="characters" maxLength={500} />
         </div>
-
-        {state.error && (
-          <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{state.error}</p>
-        )}
-
-        <div className="flex justify-end gap-2 pt-1">
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={pending}>
-            {isEdit ? "Save changes" : "Create subject"}
-          </Button>
-        </div>
+        <FormError>{state.error}</FormError>
+        <SheetActions onCancel={close} pending={pending} label={subject ? "Save changes" : "Create subject"} />
       </form>
     </Modal>
   );

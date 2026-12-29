@@ -1,10 +1,16 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { authConfig } from "@/lib/auth.config";
+import { clientIp, releaseAttempt, reserveAttempt } from "@/lib/loginLimit";
+
+/** Thrown when an address or account has too many recent failed sign-ins. */
+class TooManyAttemptsError extends CredentialsSignin {
+  override code = "rate_limited";
+}
 
 const credentialsSchema = z.object({
   email: z.string().email().max(254),
@@ -26,6 +32,66 @@ async function timingSafeDummyCompare(password: string): Promise<void> {
     dummyHashPromise = bcrypt.hash("campusos-timing-safe-dummy", 12);
   }
   await bcrypt.compare(password, await dummyHashPromise);
+}
+
+type RawCredentials = Partial<Record<string, unknown>>;
+
+async function verifyCredentials(raw: RawCredentials) {
+  // Code-based login: find user associated with this code
+  if (raw.code && typeof raw.code === "string") {
+    const parsedCode = codeSchema.safeParse(raw.code);
+    if (!parsedCode.success) return null;
+    const code = parsedCode.data.toUpperCase();
+
+    const inviteCode = await prisma.inviteCode.findUnique({
+      where: { code },
+      include: { user: true },
+    });
+    if (!inviteCode || !inviteCode.user) return null;
+
+    // Enforce expiration when set.
+    if (inviteCode.expiresAt && inviteCode.expiresAt <= new Date()) {
+      return null;
+    }
+
+    const u = inviteCode.user;
+    return {
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      image: u.image ?? undefined,
+      role: u.role,
+    };
+  }
+
+  // Email + password login (admin)
+  const parsed = credentialsSchema.safeParse(raw);
+  if (!parsed.success) return null;
+
+  const { email, password } = parsed.data;
+  const user = await prisma.user.findUnique({
+    where: { email: email.toLowerCase() },
+  });
+  if (!user) {
+    await timingSafeDummyCompare(password);
+    return null;
+  }
+  if (!user.passwordHash) {
+    // Accounts created via invite codes have no password.
+    await timingSafeDummyCompare(password);
+    return null;
+  }
+
+  const valid = await bcrypt.compare(password, user.passwordHash);
+  if (!valid) return null;
+
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    image: user.image ?? undefined,
+    role: user.role,
+  };
 }
 
 // Cached per-request so a single page render (which may call auth() from the
@@ -73,64 +139,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         password: { label: "Password", type: "password" },
         code: { label: "Code", type: "text" },
       },
-      authorize: async (raw) => {
+      authorize: async (raw, request) => {
         if (!raw) return null;
 
-        // Code-based login: find user associated with this code
-        if (raw.code && typeof raw.code === "string") {
-          const parsedCode = codeSchema.safeParse(raw.code);
-          if (!parsedCode.success) return null;
-          const code = parsedCode.data.toUpperCase();
-
-          const inviteCode = await prisma.inviteCode.findUnique({
-            where: { code },
-            include: { user: true },
-          });
-          if (!inviteCode || !inviteCode.user) return null;
-
-          // Enforce expiration when set.
-          if (inviteCode.expiresAt && inviteCode.expiresAt <= new Date()) {
-            return null;
-          }
-
-          const u = inviteCode.user;
-          return {
-            id: u.id,
-            name: u.name,
-            email: u.email,
-            image: u.image ?? undefined,
-            role: u.role,
-          };
+        // Direct POSTs to /api/auth/callback/credentials also land here, so
+        // the limit can't be bypassed by skipping the login form.
+        const keys = [`ip:${clientIp(request.headers)}`];
+        if (typeof raw.email === "string") {
+          keys.push(`email:${raw.email.toLowerCase().slice(0, 254)}`);
         }
+        if (!reserveAttempt(keys)) throw new TooManyAttemptsError();
 
-        // Email + password login (admin)
-        const parsed = credentialsSchema.safeParse(raw);
-        if (!parsed.success) return null;
-
-        const { email, password } = parsed.data;
-        const user = await prisma.user.findUnique({
-          where: { email: email.toLowerCase() },
-        });
-        if (!user) {
-          await timingSafeDummyCompare(password);
-          return null;
-        }
-        if (!user.passwordHash) {
-          // Accounts created via invite codes have no password.
-          await timingSafeDummyCompare(password);
-          return null;
-        }
-
-        const valid = await bcrypt.compare(password, user.passwordHash);
-        if (!valid) return null;
-
-        return {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          image: user.image ?? undefined,
-          role: user.role,
-        };
+        const user = await verifyCredentials(raw);
+        if (user) releaseAttempt(keys);
+        return user;
       },
     }),
   ],

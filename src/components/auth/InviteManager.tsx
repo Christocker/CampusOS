@@ -1,247 +1,179 @@
 "use client";
 
-import { useActionState, useTransition, useState, useRef, useEffect } from "react";
-import { Copy, Check, Plus, Trash2, Pencil } from "lucide-react";
-import { Button } from "@/components/ui/Button";
-import { Spinner } from "@/components/ui/Spinner";
-import { Input, Label, Select } from "@/components/ui/Input";
-import { createInviteCodeAction } from "@/features/auth/inviteActions";
-import {
-  deleteInviteCodeAction,
-  updateInviteCodeLabelAction,
-} from "@/features/admin/actions";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { Button, RowButton } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
+import { FormError, Input, Label, Select } from "@/components/ui/Input";
+import { confirmAlert, showError } from "@/components/ui/AlertHost";
+import { createInviteCodeAction, regenerateInviteCodeAction } from "@/features/auth/inviteActions";
+import { deleteInviteCodeAction, updateInviteCodeLabelAction } from "@/features/admin/actions";
 import type { ActionState } from "@/features/shared/validations";
 import type { InviteCode } from "@prisma/client";
 
+type Code = InviteCode & { user: { name: string } | null };
+
 const initial: ActionState = {};
 
-export function InviteManager({
-  codes,
-}: {
-  codes: (InviteCode & { user: { name: string } | null })[];
-}) {
-  const [state, formAction, pending] = useActionState(
-    createInviteCodeAction,
-    initial,
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Clipboard access needs HTTPS; fall back for plain-HTTP visits.
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+  }
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <RowButton
+      icon={copied ? "check" : "copy"}
+      tone={copied ? "success" : "default"}
+      label={copied ? "Copied" : `Copy code ${text}`}
+      onClick={async () => {
+        await copyText(text);
+        setCopied(true);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setCopied(false), 1500);
+      }}
+    />
   );
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+}
 
-  const copy = async (id: string, text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-    } catch {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-    }
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 1500);
-  };
-
-  const active = codes;
+export function InviteManager({ codes }: { codes: Code[] }) {
+  const [state, formAction, pending] = useActionState(createInviteCodeAction, initial);
 
   return (
-    <div className="space-y-6">
-      <form
-        key={`codes-${codes.length}`}
-        action={formAction}
-        className="card space-y-3 p-4"
-      >
-        <div>
-          <Label htmlFor="label">Label (who is this for?)</Label>
-          <Input
-            id="label"
-            name="label"
-            placeholder="e.g. FOR ALICE"
-            autoCapitalize="characters"
-            maxLength={60}
-            required
-          />
+    <div className="space-y-4">
+      <form key={`codes-${codes.length}`} action={formAction} className="glass flex flex-col gap-4 p-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="label">Who is this for?</Label>
+            <Input id="label" name="label" placeholder="e.g. ALICE" autoCapitalize="characters" maxLength={60} required />
+          </div>
+          <div>
+            <Label htmlFor="role">Account role</Label>
+            <Select id="role" name="role" defaultValue="STUDENT">
+              <option value="STUDENT">Student</option>
+              <option value="ADMIN">Admin (full workspace access)</option>
+            </Select>
+          </div>
         </div>
-        <div>
-          <Label htmlFor="role">Account role</Label>
-          <Select id="role" name="role" defaultValue="STUDENT">
-            <option value="STUDENT">Student</option>
-            <option value="ADMIN">Admin (full workspace access)</option>
-          </Select>
-        </div>
-        <Button type="submit" loading={pending}>
-          <Plus className="size-4" /> Generate code
+        <Button type="submit" loading={pending} className="w-full sm:w-auto sm:self-start">
+          {!pending && <Icon name="key" />} Generate code
         </Button>
-
         {state.code && (
-          <div className="mt-2 flex items-center justify-between rounded-xl bg-primary/10 p-3">
+          <div className="rise flex items-center justify-between rounded-2xl bg-brand/[0.12] p-4">
             <div>
-              <p className="text-xs font-medium text-ink-muted">
-                Share this code
-              </p>
-              <p className="font-mono text-lg font-semibold tracking-widest text-primary">
-                {state.code}
-              </p>
+              <p className="text-[13px] font-medium text-muted">Share this code</p>
+              <p className="font-mono text-[22px] font-semibold tracking-[0.12em] text-tint">{state.code}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => copy("new", state.code!)}
-              className="flex size-9 items-center justify-center rounded-full bg-primary/15 text-primary"
-              aria-label="Copy"
-            >
-              {copiedId === "new" ? (
-                <Check className="size-4" />
-              ) : (
-                <Copy className="size-4" />
-              )}
-            </button>
+            <CopyButton text={state.code} />
           </div>
         )}
-        {state.error && (
-          <p className="text-sm text-danger">{state.error}</p>
-        )}
+        <FormError>{state.error}</FormError>
       </form>
 
-      <div>
-        <h2 className="mb-2 text-base font-semibold">
-          Active codes ({active.length})
-        </h2>
-        {active.length === 0 ? (
-          <p className="text-sm text-ink-muted">No active codes.</p>
-        ) : (
-          <div className="divide-y divide-border-light rounded-2xl bg-card-light dark:divide-border-dark dark:bg-card-dark">
-            {active.map((c) => (
-              <CodeRow
-                key={c.id}
-                code={c}
-                copiedId={copiedId}
-                onCopy={copy}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      {codes.length > 0 && (
+        <div className="glass rows rows-long overflow-hidden">
+          {codes.map((c) => (
+            <CodeRow key={c.id} code={c} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
-function CodeRow({
-  code,
-  copiedId,
-  onCopy,
-}: {
-  code: InviteCode & { user: { name: string } | null };
-  copiedId: string | null;
-  onCopy: (id: string, text: string) => void;
-}) {
-  const [isPending, startTransition] = useTransition();
+function CodeRow({ code }: { code: Code }) {
+  const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
   const [label, setLabel] = useState(code.label ?? "");
-  const inputRef = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const expired = !!code.expiresAt && new Date(code.expiresAt) <= new Date();
 
   useEffect(() => {
-    if (editing) inputRef.current?.focus();
+    if (editing) input.current?.focus();
   }, [editing]);
+
+  const run = (action: () => Promise<ActionState>) =>
+    start(async () => {
+      const res = await action();
+      if (res?.error) showError(res.error);
+    });
 
   const saveLabel = () => {
     setEditing(false);
-    if (label !== (code.label ?? "")) {
-      startTransition(async () => {
-        const res = await updateInviteCodeLabelAction(code.id, label);
-        if (res?.error) alert(res.error);
-      });
-    }
+    if (label !== (code.label ?? "")) run(() => updateInviteCodeLabelAction(code.id, label));
   };
 
-  const handleDelete = () => {
-    if (!confirm("Delete this code?")) return;
-    startTransition(async () => {
-      const res = await deleteInviteCodeAction(code.id);
-      if (res?.error) alert(res.error);
+  const regenerate = async () => {
+    const ok = await confirmAlert({
+      title: "Replace this code?",
+      message: "The old code stops working. The account and its data are kept.",
+      confirm: "Replace",
     });
+    if (ok) run(() => regenerateInviteCodeAction(code.id));
   };
 
-  const expired = Boolean(code.expiresAt) && new Date(code.expiresAt!) <= new Date();
+  const remove = async () => {
+    const ok = await confirmAlert({
+      title: "Delete this code?",
+      message: "Whoever uses it won’t be able to sign in again. To change a code, replace it instead.",
+      confirm: "Delete",
+      destructive: true,
+    });
+    if (ok) run(() => deleteInviteCodeAction(code.id));
+  };
 
   return (
-    <div className="flex items-center gap-3 p-3">
+    <div className="flex min-h-[72px] items-center gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <p className="font-mono text-sm font-semibold tracking-widest">
-            {code.code}
-          </p>
+        <p className="truncate font-mono text-[16px] font-semibold tracking-[0.06em]">{code.code}</p>
+        {editing ? (
+          <input
+            ref={input}
+            value={label}
+            aria-label="Code label"
+            maxLength={60}
+            autoCapitalize="characters"
+            onChange={(e) => setLabel(e.target.value)}
+            onBlur={saveLabel}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") saveLabel();
+              if (e.key === "Escape") {
+                setLabel(code.label ?? "");
+                setEditing(false);
+              }
+            }}
+            className="mt-1 h-9 w-full rounded-xl bg-ink/[0.07] px-3 text-base outline-none ring-2 ring-brand"
+          />
+        ) : (
           <button
             type="button"
-            onClick={() => onCopy(code.id, code.code)}
-            className="flex size-7 shrink-0 items-center justify-center rounded-lg text-ink-muted transition hover:bg-ink/5 hover:text-ink dark:hover:bg-ink-inverse/10"
-            aria-label="Copy code"
+            onClick={() => setEditing(true)}
+            aria-label={`Edit label ${code.label ?? ""}`}
+            className="flex max-w-full items-center gap-1.5 py-0.5 text-[14px] text-muted"
           >
-            {copiedId === code.id ? (
-              <Check className="size-3.5" />
-            ) : (
-              <Copy className="size-3.5" />
-            )}
+            <span className="truncate">{code.label || "Add label"}</span>
+            <Icon name="pencil" className="size-3.5" />
           </button>
-        </div>
-        {editing ? (
-          <div className="mt-1 flex items-center gap-1">
-            <input
-              ref={inputRef}
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              onBlur={saveLabel}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") saveLabel();
-                if (e.key === "Escape") {
-                  setLabel(code.label ?? "");
-                  setEditing(false);
-                }
-              }}
-              className="w-full rounded-lg border border-primary bg-white px-2 py-0.5 text-xs outline-none focus:ring-1 focus:ring-primary dark:bg-card-dark"
-                placeholder="LABEL..."
-                autoCapitalize="characters"
-            />
-          </div>
-        ) : (
-          <p className="flex items-center gap-1 text-xs text-ink-muted">
-            {code.label ? (
-              <>
-                {code.label}
-                <button
-                  type="button"
-                  onClick={() => setEditing(true)}
-                  className="text-ink-muted/50 transition hover:text-ink-muted"
-                  aria-label="Edit label"
-                >
-                  <Pencil className="size-3" />
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                className="text-ink-muted/50 transition hover:text-ink-muted"
-              >
-                + Add label
-              </button>
-            )}
-          </p>
         )}
+        {expired && <p className="text-[13px] font-semibold text-danger">Expired</p>}
       </div>
-      <div className="flex shrink-0 items-center gap-2">
-        <span className="text-xs font-medium text-success">
-          Active
-        </span>
-        <button
-          type="button"
-          onClick={handleDelete}
-          disabled={isPending}
-          className="flex size-7 items-center justify-center rounded-lg text-ink-muted transition hover:bg-danger/10 hover:text-danger disabled:opacity-50"
-          aria-label="Delete code"
-        >
-          {isPending ? <Spinner className="size-3.5" /> : <Trash2 className="size-3.5" />}
-        </button>
+      <div className="flex shrink-0 gap-2.5">
+        <CopyButton text={code.code} />
+        <RowButton icon="refresh" label="Replace code" disabled={pending} onClick={regenerate} />
+        <RowButton icon="trash" tone="danger" label="Delete code" busy={pending} disabled={pending} onClick={remove} />
       </div>
     </div>
   );

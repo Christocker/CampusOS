@@ -29,11 +29,11 @@ export default function AppError({
 
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-      <h1 className="text-[24px] font-bold tracking-tight">Something went wrong</h1>
-      <p className="max-w-sm text-note-body text-ink-muted">
+      <h1 className="text-[26px] font-bold tracking-tight">Something went wrong</h1>
+      <p className="max-w-sm text-[16px] text-muted">
         The page failed to load correctly. This is usually temporary.
       </p>
-      <div className="flex gap-2">
+      <div className="flex gap-3">
         <Button variant="secondary" onClick={() => reset()}>
           Try again
         </Button>

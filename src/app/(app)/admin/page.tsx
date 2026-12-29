@@ -2,10 +2,10 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { SessionExpired } from "@/components/auth/SessionExpired";
-import { ScreenHeader } from "@/components/layout/ScreenHeader";
+import { Screen, SectionTitle } from "@/components/layout/Screen";
 import { InviteManager } from "@/components/auth/InviteManager";
 import { UserManager } from "@/components/admin/UserManager";
-import { Users, ListTodo, BookOpen, KeyRound } from "lucide-react";
+import { GlassIcon, type IconName, type Tone } from "@/components/ui/Icon";
 
 export default async function AdminPage() {
   const user = await requireUser();
@@ -31,34 +31,30 @@ export default async function AdminPage() {
   const usedCodes = codes.filter((c) => c.userId !== null).length;
   const unusedCodes = codes.length - usedCodes;
 
-  const stats = [
-    { label: "Users", value: totalUsers, icon: Users },
-    { label: "Tasks", value: totalTasks, icon: ListTodo },
-    { label: "Subjects", value: totalSubjects, icon: BookOpen },
-    { label: "Codes", value: codes.length, icon: KeyRound },
+  const stats: { label: string; value: number; icon: IconName; tone: Tone }[] = [
+    { label: "Users", value: totalUsers, icon: "users", tone: "purple" },
+    { label: "Tasks", value: totalTasks, icon: "tasks", tone: "brand" },
+    { label: "Subjects", value: totalSubjects, icon: "book", tone: "blue" },
+    { label: "Codes", value: codes.length, icon: "key", tone: "gold" },
   ];
 
   return (
-    <div className="space-y-8">
-      <ScreenHeader title="Admin" subtitle="Manage your workspace" />
-
-      <div className="grid grid-cols-2 gap-3">
+    <Screen title="Admin" subtitle="Manage your workspace" back="/profile" className="space-y-8">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {stats.map((s) => (
-          <div key={s.label} className="card flex items-center gap-3 p-4">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <s.icon className="size-5" />
-            </span>
+          <div key={s.label} className="glass flex items-center gap-3.5 p-4">
+            <GlassIcon name={s.icon} tone={s.tone} className="size-11" />
             <div>
-              <p className="text-2xl font-semibold">{s.value}</p>
-              <p className="text-xs text-ink-muted">{s.label}</p>
+              <p className="text-[24px] font-bold leading-tight tabular-nums">{s.value}</p>
+              <p className="text-[13px] text-muted">{s.label}</p>
             </div>
           </div>
         ))}
       </div>
 
       <section>
-        <h2 className="mb-3 text-base font-semibold">Access codes</h2>
-        <p className="mb-3 text-sm text-ink-muted">
+        <SectionTitle>Access codes</SectionTitle>
+        <p className="mb-4 px-1 text-[15px] text-muted">
           Share a code with a classmate so they can sign in. Codes can be used
           unlimited times until deleted or expired ({usedCodes} in use,{" "}
           {unusedCodes} unused).
@@ -67,9 +63,9 @@ export default async function AdminPage() {
       </section>
 
       <section>
-        <h2 className="mb-3 text-base font-semibold">Users ({users.length})</h2>
+        <SectionTitle>{`Users (${users.length})`}</SectionTitle>
         <UserManager users={users} currentUserId={user.id} />
       </section>
-    </div>
+    </Screen>
   );
 }

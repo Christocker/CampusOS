@@ -3,9 +3,15 @@
 import { signIn, signOut } from "@/lib/auth";
 import { loginSchema, codeLoginSchema } from "./validations";
 import type { ActionState } from "@/features/shared/validations";
-import { AuthError } from "next-auth";
+import { AuthError, CredentialsSignin } from "next-auth";
 
 export type { ActionState };
+
+function signInError(err: AuthError, fallback: string): string {
+  return err instanceof CredentialsSignin && err.code === "rate_limited"
+    ? "Too many failed attempts. Try again in 15 minutes."
+    : fallback;
+}
 
 /**
  * Only allow same-origin relative redirect targets.
@@ -42,7 +48,7 @@ export async function loginAction(
     });
   } catch (err) {
     if (err instanceof AuthError) {
-      return { error: "Invalid email or password." };
+      return { error: signInError(err, "Invalid email or password.") };
     }
     throw err;
   }
@@ -70,7 +76,7 @@ export async function loginWithCodeAction(
     });
   } catch (err) {
     if (err instanceof AuthError) {
-      return { error: "Invalid or expired code." };
+      return { error: signInError(err, "Invalid or expired code.") };
     }
     throw err;
   }

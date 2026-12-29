@@ -5,8 +5,8 @@ WORKDIR /app
 
 # ---- Dependencies ----
 FROM base AS deps
-COPY package.json ./
-RUN npm install --omit=dev=false
+COPY package.json package-lock.json ./
+RUN npm ci
 
 # ---- Build ----
 FROM base AS builder

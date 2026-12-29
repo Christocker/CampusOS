@@ -1,118 +1,105 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { Plus } from "lucide-react";
-import { AnimatePresence } from "framer-motion";
-import { ScreenHeader } from "@/components/layout/ScreenHeader";
+import { useMemo, useState } from "react";
+import { Screen } from "@/components/layout/Screen";
 import { TaskCard } from "@/components/tasks/TaskCard";
-import { TaskFormModal } from "@/components/tasks/TaskFormModal";
+import { TaskFormModal } from "@/components/forms";
 import { Button } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { cn } from "@/lib/utils";
 import type { Subject, Task } from "@prisma/client";
 
-type TaskWithSubject = Task & {
-  subject?: Subject | null;
-  user?: { name: string } | null;
-};
+type TaskWithSubject = Task & { subject?: Subject | null };
 
 const tabs = ["All", "Incomplete", "Overdue", "Today", "Upcoming", "Completed"] as const;
 type Tab = (typeof tabs)[number];
 
-function startOfToday() {
-  const n = new Date();
-  return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+function filterTasks(tasks: TaskWithSubject[], completionMap: Map<string, boolean>, tab: Tab) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+
+  return tasks.filter((t) => {
+    const isDone = completionMap.get(t.id) === true;
+    switch (tab) {
+      case "All":
+        return true;
+      case "Incomplete":
+        return !isDone;
+      case "Completed":
+        return isDone;
+      // The date tabs never include finished tasks or ones without a deadline.
+      case "Overdue":
+        return !isDone && !!t.deadline && t.deadline < today;
+      case "Today":
+        return !isDone && !!t.deadline && t.deadline >= today && t.deadline < tomorrow;
+      case "Upcoming":
+        return !isDone && !!t.deadline && t.deadline >= tomorrow;
+    }
+  });
 }
 
 export function TasksView({
   tasks,
   subjects,
-  completionMap = new Map(),
+  completionMap,
 }: {
   tasks: TaskWithSubject[];
   subjects: Subject[];
-  completionMap?: Map<string, boolean>;
+  completionMap: Map<string, boolean>;
 }) {
   const [tab, setTab] = useState<Tab>("All");
   const [open, setOpen] = useState(false);
-
-  const filtered = tasks.filter((t) => {
-    const isDone = completionMap.get(t.id) === true;
-    if (tab === "All") return true;
-    if (tab === "Incomplete") return !isDone;
-    if (tab === "Completed") return isDone;
-    const today = startOfToday();
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    if (tab === "Overdue") {
-      // Past due and not yet completed — tasks without a deadline never count.
-      return !isDone && !!t.deadline && t.deadline < today;
-    }
-    if (tab === "Today") {
-      // Due today only (overdue has its own tab). Never tasks without a
-      // deadline, and never already-done tasks.
-      return !isDone && !!t.deadline && t.deadline >= today && t.deadline < tomorrow;
-    }
-    if (tab === "Upcoming") {
-      return !isDone && !!t.deadline && t.deadline >= tomorrow;
-    }
-    return true;
-  });
+  const filtered = useMemo(() => filterTasks(tasks, completionMap, tab), [tasks, completionMap, tab]);
 
   return (
-    <div>
-      <ScreenHeader
+    <>
+      <Screen
         title="Tasks"
         subtitle={`${tasks.length} total`}
-        action={
+        className="space-y-4"
+        actions={
           <Button size="sm" onClick={() => setOpen(true)}>
-            <Plus className="size-4" /> New
+            <Icon name="plus" className="size-[18px]" /> New
           </Button>
         }
-      />
-
-      <div className="no-scrollbar -mx-1 mb-4 flex gap-2 overflow-x-auto px-1">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={cn(
-              "shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition",
-              tab === t
-                ? "bg-primary text-white"
-                : "bg-ink/5 text-ink-muted dark:bg-ink-inverse/10 dark:text-ink-inverse/70",
-            )}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-
-      {filtered.length ? (
-        <div className="card divide-y divide-separator-light overflow-hidden dark:divide-separator-dark">
-          <AnimatePresence initial={false}>
-            {filtered.map((t) => (
-              <TaskCard key={t.id} task={t} href={`/tasks/${t.id}`} completionMap={completionMap} />
-            ))}
-          </AnimatePresence>
+      >
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0" role="group" aria-label="Filter tasks">
+          {tabs.map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={tab === t}
+              onClick={() => setTab(t)}
+              className={cn(
+                "press h-10 shrink-0 rounded-full px-4 text-[15px] font-semibold",
+                tab === t ? "bg-[#00703C] text-white" : "bg-ink/[0.07] text-muted",
+              )}
+            >
+              {t}
+            </button>
+          ))}
         </div>
-      ) : (
-        <EmptyState
-          icon={<Plus className="size-5" />}
-          title="No tasks here"
-          description="Create a task to keep your academic life on track."
-          action={
-            <Button size="sm" onClick={() => setOpen(true)}>
-              <Plus className="size-4" /> New task
-            </Button>
-          }
-        />
-      )}
 
-      {open && (
-        <TaskFormModal open onClose={() => setOpen(false)} subjects={subjects} />
-      )}
-    </div>
+        {filtered.length ? (
+          <div key={tab} className="glass rows rows-long overflow-hidden">
+            {filtered.map((t) => (
+              <TaskCard key={t.id} task={t} completed={completionMap.get(t.id) === true} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            key={tab}
+            icon="tasks"
+            title="No tasks here"
+            description="Create a task to keep your academic life on track."
+            action={<Button onClick={() => setOpen(true)}>New task</Button>}
+          />
+        )}
+      </Screen>
+      {open && <TaskFormModal onClose={() => setOpen(false)} subjects={subjects} />}
+    </>
   );
 }

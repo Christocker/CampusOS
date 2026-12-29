@@ -3,12 +3,13 @@
 import { randomInt, randomBytes } from "crypto";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import type { ActionState } from "@/features/shared/validations";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 chars, no I/O/0/1
-const CODE_LENGTH = 5;
+const CODE_LENGTH = 10;
 
 const labelSchema = z
   .string()
@@ -103,4 +104,33 @@ export async function createInviteCodeAction(
     console.error("[Invite] create failed:", err);
     return { error: "Failed to create access code." };
   }
+}
+
+/** Replaces a code with a new one. The account and its data are kept. */
+export async function regenerateInviteCodeAction(
+  id: string,
+): Promise<ActionState> {
+  const admin = await requireUser();
+  if (!admin) return { error: "Session expired." };
+  if (admin.role !== "ADMIN") return { error: "Only an admin can do that." };
+  if (typeof id !== "string" || !id) return { error: "Invalid code." };
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      await prisma.inviteCode.update({
+        where: { id },
+        data: { code: generateCode() },
+      });
+      revalidatePath("/admin");
+      return { ok: true };
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError) {
+        if (err.code === "P2002") continue; // code already taken, try another
+        if (err.code === "P2025") return { error: "Code not found." };
+      }
+      console.error("[Invite] regenerate failed:", err);
+      return { error: "Failed to regenerate the code." };
+    }
+  }
+  return { error: "Could not generate a unique code. Please try again." };
 }

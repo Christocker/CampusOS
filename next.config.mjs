@@ -18,13 +18,11 @@ const nextConfig = {
     ],
   },
 
-  // Tree-shake large icon/lib barrels aggressively to shrink first-load JS.
   experimental: {
-    optimizePackageImports: [
-      "lucide-react",
-      "framer-motion",
-      "@prisma/client",
-    ],
+    // Keep visited pages for 30s so switching tabs back and forth is instant.
+    // Saving anything clears them, and the live-update check refreshes the
+    // page within seconds when someone else changes data.
+    staleTimes: { dynamic: 30 },
     serverActions: {
       bodySizeLimit: "10mb",
     },

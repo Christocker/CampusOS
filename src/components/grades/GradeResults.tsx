@@ -2,6 +2,7 @@ import { gpaFor } from "@/features/grades/calculations";
 import { GPA_SCALE } from "@/features/grades/defaults";
 import { formatNumber } from "@/features/grades/format";
 import type { TermSummary } from "@/features/grades/types";
+import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/utils";
 
 function Stat({
@@ -18,15 +19,15 @@ function Stat({
   return (
     <div
       className={cn(
-        "bg-card-light p-4 dark:bg-card-dark",
-        accent && "bg-primary/15 dark:bg-primary/15",
+        "glass p-4",
+        accent && "ring-2 ring-brand/50",
       )}
     >
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
+      <p className="text-[13px] font-medium text-muted">
         {label}
       </p>
-      <p className="mt-1 text-2xl font-bold leading-none">{value}</p>
-      <p className="mt-1.5 text-[11px] text-ink-muted">{hint}</p>
+      <p className="mt-1 text-[28px] font-bold leading-none tabular-nums tracking-tight">{value}</p>
+      <p className="mt-2 text-[12px] leading-snug text-muted">{hint}</p>
     </div>
   );
 }
@@ -43,8 +44,8 @@ export function GradeResults({
   const gpa = gpaFor(final);
 
   return (
-    <section className="card mb-4 overflow-hidden">
-      <div className="grid grid-cols-2 gap-px bg-separator-light dark:bg-separator-dark sm:grid-cols-4">
+    <section className="space-y-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat
           label="Midterms"
           value={formatNumber(midterms.grade)}
@@ -68,16 +69,16 @@ export function GradeResults({
         />
       </div>
 
-      <details className="group border-t border-separator-light px-4 py-3 dark:border-separator-dark">
-        <summary className="cursor-pointer list-none text-[11px] font-medium text-ink-muted">
+      <details className="group glass px-4 py-3.5">
+        <summary className="flex cursor-pointer list-none items-center justify-between text-[15px] font-medium [&::-webkit-details-marker]:hidden">
           GPA scale
-          <span className="ml-1 inline-block transition group-open:rotate-180">▾</span>
+          <Icon name="down" className="size-4 text-muted transition-transform duration-300 group-open:rotate-180" />
         </summary>
-        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] text-ink-muted sm:grid-cols-4">
+        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[14px] text-muted sm:grid-cols-4">
           {GPA_SCALE.map((entry) => (
             <div key={entry.letter} className="flex items-center justify-between gap-2">
               <span>{entry.range}</span>
-              <span className="font-medium text-ink dark:text-ink-inverse">
+              <span className="font-medium text-ink">
                 {entry.points.toFixed(2)} {entry.letter}
               </span>
             </div>

@@ -113,17 +113,17 @@ export function GradeCalculator({
   const overall = finalGrade(midterms.grade, finals.grade);
 
   return (
-    <div>
-      <div className="card mb-4 p-4">
+    <div className="space-y-5">
+      <div className="glass p-5">
         <div className="flex items-center gap-3">
           <span
-            className="size-2.5 shrink-0 rounded-full"
-            style={{ backgroundColor: activeSubject?.color ?? "#FFCC00" }}
+            className="size-3 shrink-0 rounded-full"
+            style={{ backgroundColor: activeSubject?.color ?? "#00703C" }}
           />
           <div className="min-w-0 flex-1">
             <label
               htmlFor="grade-subject"
-              className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-ink-muted"
+              className="sr-only"
             >
               Subject
             </label>
@@ -131,7 +131,6 @@ export function GradeCalculator({
               id="grade-subject"
               value={subjectId}
               onChange={(event) => setSubjectId(event.target.value)}
-              className="h-11 py-0"
             >
               {subjects.map((subject) => (
                 <option key={subject.id} value={subject.id}>
@@ -142,7 +141,7 @@ export function GradeCalculator({
             </Select>
           </div>
         </div>
-        <p className="mt-2 text-[11px] text-ink-muted">
+        <p className="mt-3 text-[13px] text-muted">
           Session only — scores reset when you leave or reload this page.
         </p>
       </div>
@@ -168,7 +167,7 @@ export function GradeCalculator({
         />
       ))}
 
-      <p className="px-1 pb-2 text-[11px] leading-relaxed text-ink-muted">
+      <p className="px-1 text-[13px] leading-relaxed text-muted">
         Each activity is scored against its own max, then worth its category
         percentage divided by the quantity (30% across 3 quizzes = 10% each).
         Blank scores are excluded, so the grade is a running average of what

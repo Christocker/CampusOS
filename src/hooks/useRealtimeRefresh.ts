@@ -1,64 +1,52 @@
 "use client";
 
-import { useEffect, useRef, useTransition } from "react";
+import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-const TABLES = [
-  "Task",
-  "Subject",
-  "UserEnrollment",
-  "InviteCode",
-  "CalendarEvent",
-  "Comment",
-  "TaskCompletion",
-  "Group",
-  "GroupMember",
-];
+const POLL_MS = 5000;
 
+/**
+ * Refreshes the page when anyone changes data. While the tab is visible it
+ * asks the server for a small change counter and only re-renders when that
+ * counter moves.
+ */
 export function useRealtimeRefresh() {
   const router = useRouter();
   const [, startTransition] = useTransition();
-  const refreshTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    let cleanup: (() => void) | null = null;
+    let checking = false;
+    let lastVersion: string | null = null;
 
-    const debouncedRefresh = () => {
-      if (refreshTimeout.current) clearTimeout(refreshTimeout.current);
-      refreshTimeout.current = setTimeout(
-        () => startTransition(() => router.refresh()),
-        300,
-      );
+    const check = async () => {
+      if (checking || document.visibilityState !== "visible") return;
+      checking = true;
+      try {
+        const res = await fetch("/api/changes", { cache: "no-store" });
+        // A signed-out request is redirected to the login page.
+        if (!res.ok || res.redirected) return;
+        const { version } = (await res.json()) as { version: string };
+        if (cancelled) return;
+        if (lastVersion !== null && version !== lastVersion) {
+          startTransition(() => router.refresh());
+        }
+        lastVersion = version;
+      } catch {
+        // Live updates are a nice-to-have; never break the page if they fail.
+      } finally {
+        checking = false;
+      }
     };
 
-    // Load supabase-js lazily (keeps it out of the initial page bundle) and
-    // only when realtime env vars are configured.
-    import("@/lib/supabase/client")
-      .then(({ getSupabase }) => {
-        const supabase = getSupabase();
-        if (!supabase || cancelled) return;
-
-        // One channel with multiple subscriptions (was 9 separate channels).
-        let ch = supabase.channel("realtime:campusos");
-        for (const table of TABLES) {
-          ch = ch.on(
-            "postgres_changes",
-            { event: "*", schema: "public", table },
-            debouncedRefresh,
-          );
-        }
-        ch.subscribe();
-        cleanup = () => supabase.removeChannel(ch);
-      })
-      .catch(() => {
-        // Realtime is a nice-to-have; never break the page if it fails.
-      });
+    void check();
+    const timer = setInterval(check, POLL_MS);
+    document.addEventListener("visibilitychange", check);
 
     return () => {
       cancelled = true;
-      if (refreshTimeout.current) clearTimeout(refreshTimeout.current);
-      cleanup?.();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
     };
   }, [router, startTransition]);
 }

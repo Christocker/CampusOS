@@ -1,55 +1,76 @@
-import { cn } from "@/lib/utils";
 import { forwardRef, type ButtonHTMLAttributes } from "react";
-import { Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Spinner } from "@/components/ui/Spinner";
+import { Icon, type IconName } from "@/components/ui/Icon";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger" | "soft";
+type Variant = "primary" | "secondary" | "danger";
 type Size = "sm" | "md" | "lg";
 
-const base =
-  "inline-flex items-center justify-center gap-2 font-medium rounded-xl transition-colors duration-200 disabled:opacity-50 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/20";
-
 const variants: Record<Variant, string> = {
-  primary: "bg-primary text-ink hover:bg-primary/90 active:bg-primary/80 shadow-sm",
-  secondary:
-    "bg-ink/5 text-ink hover:bg-ink/10 dark:bg-ink-inverse/10 dark:text-ink-inverse dark:hover:bg-ink-inverse/15",
-  ghost:
-    "bg-transparent text-ink hover:bg-ink/5 dark:text-ink-inverse dark:hover:bg-ink-inverse/10",
-  soft: "bg-primary/15 text-ink hover:bg-primary/25 dark:text-ink-inverse",
-  danger: "bg-danger text-white hover:bg-danger/90",
+  primary:
+    "bg-gradient-to-b from-[#0B8A4B] to-[#00663A] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.35),inset_0_0_0_0.5px_rgb(255_255_255/0.16),0_8px_18px_-8px_rgb(0_90_48/0.7)]",
+  secondary: "bg-ink/[0.08] text-ink",
+  danger: "bg-danger/[0.12] text-danger",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-9 px-3 text-sm",
-  md: "h-11 px-4 text-[15px]",
-  lg: "h-12 px-5 text-base",
+  sm: "h-10 px-4 text-[15px]",
+  md: "h-12 px-5 text-base",
+  lg: "h-[52px] px-6 text-[17px]",
 };
 
-export function buttonVariants({
-  variant = "primary",
-  size = "md",
-  className,
-}: {
-  variant?: Variant;
-  size?: Size;
-  className?: string;
-} = {}) {
-  return cn(base, variants[variant], sizes[size], className);
+export function buttonClass(variant: Variant = "primary", size: Size = "md", className?: string) {
+  return cn(
+    "press inline-flex select-none items-center justify-center gap-1.5 rounded-full font-semibold disabled:pointer-events-none disabled:opacity-45",
+    variants[variant],
+    sizes[size],
+    className,
+  );
 }
 
-export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: Variant;
-  size?: Size;
-  loading?: boolean;
-}>(function Button({ variant, size, loading, className, children, disabled, ...props }, ref) {
+export const Button = forwardRef<
+  HTMLButtonElement,
+  ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; loading?: boolean }
+>(function Button({ variant, size, loading, className, children, disabled, ...props }, ref) {
   return (
-    <button
-      ref={ref}
-      className={buttonVariants({ variant, size, className })}
-      disabled={disabled || loading}
-      {...props}
-    >
-      {loading && <Loader2 className="size-4 animate-spin" />}
+    <button ref={ref} className={buttonClass(variant, size, className)} disabled={disabled || loading} {...props}>
+      {loading && <Spinner />}
       {children}
     </button>
   );
 });
+
+/** Shared look for round glass buttons, usable on links too. */
+export const roundClass =
+  "glass press inline-flex size-11 shrink-0 items-center justify-center !rounded-full text-ink disabled:opacity-45";
+
+/** Small round button used inside rows. */
+export function RowButton({
+  icon,
+  label,
+  busy,
+  tone = "default",
+  ...props
+}: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className" | "children"> & {
+  icon: IconName;
+  label: string;
+  busy?: boolean;
+  tone?: "default" | "danger" | "success";
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={cn(
+        "press relative flex size-9 shrink-0 items-center justify-center rounded-full after:absolute after:-inset-1 disabled:opacity-40",
+        tone === "danger" && "bg-danger/[0.12] text-danger",
+        tone === "success" && "bg-success/[0.14] text-success",
+        tone === "default" && "bg-ink/[0.07] text-muted",
+      )}
+      {...props}
+    >
+      {busy ? <Spinner /> : <Icon name={icon} className="size-[18px]" />}
+    </button>
+  );
+}

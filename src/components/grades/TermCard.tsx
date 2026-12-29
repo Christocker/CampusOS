@@ -1,6 +1,6 @@
 "use client";
 
-import { Info, RotateCcw } from "lucide-react";
+import { Icon } from "@/components/ui/Icon";
 import { CategorySettings } from "@/components/grades/CategorySettings";
 import { TermTable } from "@/components/grades/TermTable";
 import { formatNumber, formatPercent } from "@/features/grades/format";
@@ -40,34 +40,34 @@ export function TermCard({
   onReset: () => void;
 }) {
   return (
-    <section className="card mb-4 overflow-hidden">
-      <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-4">
+    <section className="glass overflow-hidden">
+      <div className="flex items-start justify-between gap-3 px-5 pb-4 pt-5">
         <div>
-          <h2 className="text-base font-semibold">{TERM_LABELS[term]}</h2>
-          <p className="mt-0.5 text-[11px] text-ink-muted">
+          <h2 className="text-[20px] font-bold tracking-tight">{TERM_LABELS[term]}</h2>
+          <p className="mt-0.5 text-[13px] text-muted">
             {summary.gradedCategories} of {summary.totalCategories} categories
             graded
           </p>
         </div>
         <div className="text-right">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
+          <p className="text-[13px] font-medium text-muted">
             Term grade
           </p>
-          <p className="text-2xl font-bold leading-tight">
+          <p className="text-[28px] font-bold leading-tight tabular-nums tracking-tight">
             {formatNumber(summary.grade)}
           </p>
         </div>
       </div>
 
       {!summary.weightsValid && (
-        <p className="mx-4 mb-3 rounded-lg bg-danger/10 px-3 py-1.5 text-[11px] text-danger">
+        <p className="mx-4 mb-3 rounded-2xl bg-danger/10 px-4 py-2.5 text-[14px] text-danger">
           Weights total {formatPercent(summary.weightTotal)} — they should add
           up to 100%.
         </p>
       )}
 
-      <div className="mx-4 mb-3 flex items-start gap-2 rounded-lg bg-primary/10 px-3 py-2 text-[11px] leading-relaxed text-ink/80 dark:text-ink-inverse/80">
-        <Info className="mt-0.5 size-3.5 shrink-0 text-primary" />
+      <div className="mx-4 mb-4 flex items-start gap-2.5 rounded-2xl bg-brand/[0.1] px-4 py-3 text-[14px] leading-snug text-ink/85">
+        <Icon name="info" className="size-[18px] text-tint" />
         <p>
           Type each score in the top box and its max in the small box
           underneath — for example <span className="font-semibold">45 / 50</span>.
@@ -81,16 +81,16 @@ export function TermCard({
         onMaxChange={onMaxChange}
       />
 
-      <div className="flex items-center justify-between px-4 pb-1 pt-3">
-        <h3 className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
+      <div className="flex items-center justify-between px-5 pb-1 pt-5">
+        <h3 className="text-[16px] font-semibold">
           Weights &amp; quantities
         </h3>
         <button
           type="button"
           onClick={onReset}
-          className="flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-ink-muted transition hover:bg-ink/5 hover:text-ink dark:hover:bg-ink-inverse/10 dark:hover:text-ink-inverse"
+          className="press flex h-10 items-center gap-1.5 rounded-full bg-ink/[0.07] px-4 text-[14px] font-semibold text-muted"
         >
-          <RotateCcw className="size-3" />
+          <Icon name="refresh" className="size-4" />
           Reset
         </button>
       </div>

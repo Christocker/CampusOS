@@ -2,12 +2,12 @@
 # Usage:
 #   1. cp .env.example .env  (then edit AUTH_SECRET)
 #   2. docker compose up -d --build
-#   3. docker compose exec app npx prisma migrate deploy
-#   4. docker compose exec app npx prisma db seed
+#   Database migrations run automatically when the app starts.
+#   3. (Optional demo data) docker compose exec app npx prisma db seed
 
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: campusos
@@ -21,7 +21,7 @@ services:
       timeout: 5s
       retries: 5
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
 
   app:
     build: .
@@ -31,12 +31,17 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://campusos:campusos@db:5432/campusos?schema=public
-      AUTH_SECRET: ${AUTH_SECRET}
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in .env}
       AUTH_URL: ${AUTH_URL:-http://localhost:3000}
       UPLOAD_DIR: /app/uploads
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       NODE_ENV: production
     ports:
-      - "3000:3000"
+      - "${APP_BIND:-127.0.0.1}:3000:3000"
     volumes:
       - uploads:/app/uploads
 

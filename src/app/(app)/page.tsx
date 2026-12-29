@@ -1,27 +1,32 @@
 import Link from "next/link";
-import { Plus, BookOpen, ListTodo, CalendarClock, Inbox, User, Calculator } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
-import { SessionExpired } from "@/components/auth/SessionExpired";
-import { greeting } from "@/lib/utils";
 import { getUsableSubjects, visibleTaskFilter } from "@/lib/enrollment";
-import { ScreenHeader } from "@/components/layout/ScreenHeader";
-import { Reveal } from "@/components/layout/Reveal";
+import { cn, greeting } from "@/lib/utils";
+import { SessionExpired } from "@/components/auth/SessionExpired";
+import { Screen, SectionLink, SectionTitle } from "@/components/layout/Screen";
 import { TaskCard } from "@/components/tasks/TaskCard";
 import { SubjectCard } from "@/components/subjects/SubjectCard";
-import { ProgressWidget } from "@/components/dashboard/ProgressWidget";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Button } from "@/components/ui/Button";
+import { ProgressRing } from "@/components/ui/Progress";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { GlassIcon, Icon, type IconName, type Tone } from "@/components/ui/Icon";
+import { buttonClass, roundClass } from "@/components/ui/Button";
+
+const SHORTCUTS: { href: string; label: string; icon: IconName; tone: Tone }[] = [
+  { href: "/tasks", label: "Tasks", icon: "tasks", tone: "brand" },
+  { href: "/groups", label: "Groups", icon: "users", tone: "purple" },
+  { href: "/grades", label: "Grades", icon: "calculator", tone: "orange" },
+  { href: "/calendar", label: "Calendar", icon: "calendar", tone: "red" },
+];
 
 export default async function DashboardPage() {
   const user = await requireUser();
   if (!user) return <SessionExpired />;
 
   // AppShell already fetched these for the same request (React cache) → this
-  // resolves from cache with no extra round-trip. usableIds derived locally.
-  const usableSubjects = await getUsableSubjects(user.id);
-  const usableIds = usableSubjects.map((s) => s.id);
-  const taskFilter = visibleTaskFilter(user.id, usableIds);
+  // resolves from cache with no extra round-trip.
+  const subjects = await getUsableSubjects(user.id);
 
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -32,8 +37,11 @@ export default async function DashboardPage() {
 
   const [tasks, completions] = await Promise.all([
     prisma.task.findMany({
-      where: taskFilter,
-      include: { subject: true, user: { select: { name: true } } },
+      where: visibleTaskFilter(
+        user.id,
+        subjects.map((s) => s.id),
+      ),
+      include: { subject: true },
       orderBy: { deadline: "asc" },
     }),
     prisma.taskCompletion.findMany({
@@ -41,140 +49,121 @@ export default async function DashboardPage() {
       select: { taskId: true, completed: true },
     }),
   ]);
-  const subjects = usableSubjects;
 
   const completionMap = new Map(completions.map((c) => [c.taskId, c.completed]));
-
+  // Already ordered by deadline, so each filtered list is too.
   const active = tasks.filter((t) => completionMap.get(t.id) !== true);
-  const completed = tasks.filter((t) => completionMap.get(t.id) === true);
-
-  const todayList = active
-    .filter((t) => t.deadline && t.deadline >= startOfToday && t.deadline < endOfToday)
-    .sort((a, b) => (a.deadline?.getTime() ?? 0) - (b.deadline?.getTime() ?? 0));
+  const done = tasks.length - active.length;
   const overdue = active.filter((t) => t.deadline && t.deadline < startOfToday);
-  const todays = [...overdue, ...todayList];
-
-  const upcoming = active
-    .filter((t) => t.deadline && t.deadline >= endOfToday && t.deadline <= weekHorizon)
-    .sort((a, b) => (a.deadline?.getTime() ?? 0) - (b.deadline?.getTime() ?? 0));
-
+  const today = active.filter((t) => t.deadline && t.deadline >= startOfToday && t.deadline < endOfToday);
+  const upcoming = active.filter((t) => t.deadline && t.deadline >= endOfToday && t.deadline <= weekHorizon);
   const noDeadline = active.filter((t) => !t.deadline);
+  const current = [...overdue, ...today];
 
-  const progressValue = tasks.length ? (completed.length / tasks.length) * 100 : 0;
+  const list = (items: typeof tasks) => (
+    <div className="glass rows overflow-hidden">
+      {items.map((t) => (
+        <TaskCard key={t.id} task={t} completed={completionMap.get(t.id) === true} />
+      ))}
+    </div>
+  );
+
+  const stats = [
+    { label: "Overdue", value: overdue.length, className: overdue.length ? "text-danger" : "" },
+    { label: "Today", value: today.length, className: "" },
+    { label: "This week", value: upcoming.length, className: "" },
+  ];
 
   return (
-    <div>
-      <ScreenHeader
-        title={`${greeting(now)}, ${(user.name ?? "there").split(" ")[0]} 👋`}
-        subtitle={now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
-        action={
-          <>
-            <Link
-              href="/grades"
-              className="flex size-10 items-center justify-center rounded-full bg-ink/5 text-ink transition hover:bg-ink/10 dark:bg-ink-inverse/10 dark:text-ink-inverse dark:hover:bg-ink-inverse/15"
-              aria-label="Grade calculator"
-            >
-              <Calculator className="size-5" />
-            </Link>
-            <Link
-              href="/profile"
-              className="flex size-10 items-center justify-center rounded-full bg-ink/5 text-ink transition hover:bg-ink/10 dark:bg-ink-inverse/10 dark:text-ink-inverse dark:hover:bg-ink-inverse/15"
-            >
-              <User className="size-5" />
-            </Link>
-          </>
-        }
-      />
-
-      <Reveal delay={0.05}>
-        <ProgressWidget
-          value={progressValue}
-          total={tasks.length}
-          completed={completed.length}
-        />
-      </Reveal>
-
-      <Reveal delay={0.1} className="mt-6">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-base font-semibold">
-            <ListTodo className="size-4 text-primary" /> Today &amp; Overdue
-          </h2>
-          <Link href="/tasks" className="text-xs font-medium text-primary">
-            See all
+    <Screen
+      title={`${greeting(now)}, ${(user.name ?? "there").split(" ")[0]}`}
+      subtitle={now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+      actions={
+        <div className="flex gap-2 lg:hidden">
+          <ThemeToggle />
+          <Link href="/profile" aria-label="Profile" className={roundClass}>
+            <Icon name="user" className="size-[22px]" />
           </Link>
         </div>
-        {todays.length ? (
-          <div className="space-y-2.5">
-            {todays.slice(0, 5).map((t) => (
-              <TaskCard key={t.id} task={t} href={`/tasks/${t.id}`} completionMap={completionMap} />
-            ))}
+      }
+    >
+      <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr] lg:gap-6">
+        <div className="glass flex items-center gap-5 p-5">
+          <ProgressRing value={tasks.length ? (done / tasks.length) * 100 : 0} label="Tasks completed" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[17px] font-semibold">
+              {done} of {tasks.length} tasks done
+            </p>
+            <dl className="mt-3 flex justify-between gap-2">
+              {stats.map((s) => (
+                <div key={s.label} className="flex flex-col-reverse">
+                  <dt className="text-[13px] text-muted">{s.label}</dt>
+                  <dd className={cn("text-[24px] font-bold leading-tight tabular-nums", s.className)}>{s.value}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
-        ) : (
-          <EmptyState
-            icon={<ListTodo className="size-5" />}
-            title="Nothing due right now"
-            description={usableIds.length === 0 ? "Enroll in a subject to get started." : "You're all caught up."}
-          />
-        )}
-      </Reveal>
-
-      {upcoming.length > 0 && (
-        <Reveal delay={0.15} className="mt-6">
-          <div className="mb-3 flex items-center gap-2 text-base font-semibold">
-            <CalendarClock className="size-4 text-primary" /> Upcoming
-          </div>
-          <div className="space-y-2.5">
-            {upcoming.slice(0, 4).map((t) => (
-              <TaskCard key={t.id} task={t} href={`/tasks/${t.id}`} completionMap={completionMap} />
-            ))}
-          </div>
-        </Reveal>
-      )}
-
-      {noDeadline.length > 0 && (
-        <Reveal delay={0.15} className="mt-6">
-          <div className="mb-3 flex items-center gap-2 text-base font-semibold">
-            <Inbox className="size-4 text-primary" /> No deadline
-          </div>
-          <div className="space-y-2.5">
-            {noDeadline.slice(0, 4).map((t) => (
-              <TaskCard key={t.id} task={t} href={`/tasks/${t.id}`} completionMap={completionMap} />
-            ))}
-          </div>
-        </Reveal>
-      )}
-
-      <Reveal delay={0.2} className="mt-6">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-base font-semibold">
-            <BookOpen className="size-4 text-primary" /> Your subjects
-          </h2>
-          <Link href="/subjects" className="text-xs font-medium text-primary">
-            Manage
-          </Link>
         </div>
-        {subjects.length ? (
-          <div className="card divide-y divide-separator-light overflow-hidden dark:divide-separator-dark">
-            {subjects.slice(0, 4).map((s) => (
-              <SubjectCard key={s.id} subject={s} enrolled canToggle={false} showIndicator={false} />
-            ))}
-          </div>
-        ) : (
-          <EmptyState
-            icon={<BookOpen className="size-5" />}
-            title="No subjects enrolled"
-            description="Enroll in subjects to start organizing your tasks."
-            action={
-              <Link href="/subjects">
-                <Button size="sm">
-                  <Plus className="size-4" /> Browse subjects
-                </Button>
-              </Link>
-            }
-          />
-        )}
-      </Reveal>
+        <nav aria-label="Shortcuts" className="glass grid grid-cols-4 items-center p-3">
+          {SHORTCUTS.map((s) => (
+            <Link key={s.href} href={s.href} className="press flex flex-col items-center gap-1.5 py-1.5 text-[13px] font-medium">
+              <GlassIcon name={s.icon} tone={s.tone} className="size-[54px]" />
+              {s.label}
+            </Link>
+          ))}
+        </nav>
+      </div>
 
-    </div>
+      <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr] lg:items-start">
+        <div className="min-w-0 space-y-6">
+          <section>
+            <SectionTitle action={<SectionLink href="/tasks">See all</SectionLink>}>Today &amp; overdue</SectionTitle>
+            {current.length ? (
+              list(current.slice(0, 5))
+            ) : (
+              <EmptyState
+                icon="check"
+                title="Nothing due right now"
+                description={subjects.length === 0 ? "Enroll in a subject to get started." : "You're all caught up."}
+              />
+            )}
+          </section>
+          {upcoming.length > 0 && (
+            <section>
+              <SectionTitle>Upcoming</SectionTitle>
+              {list(upcoming.slice(0, 4))}
+            </section>
+          )}
+          {noDeadline.length > 0 && (
+            <section>
+              <SectionTitle>No deadline</SectionTitle>
+              {list(noDeadline.slice(0, 4))}
+            </section>
+          )}
+        </div>
+        <section className="min-w-0">
+          <SectionTitle action={<SectionLink href="/subjects">Manage</SectionLink>}>Your subjects</SectionTitle>
+          {subjects.length ? (
+            <div className="glass rows overflow-hidden">
+              {subjects.slice(0, 4).map((s) => (
+                <SubjectCard key={s.id} subject={s} />
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              icon="book"
+              tone="blue"
+              title="No subjects enrolled"
+              description="Enroll in subjects to start organizing your tasks."
+              action={
+                <Link href="/subjects" className={buttonClass()}>
+                  Browse subjects
+                </Link>
+              }
+            />
+          )}
+        </section>
+      </div>
+    </Screen>
   );
 }

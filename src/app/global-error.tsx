@@ -33,7 +33,7 @@ export default function GlobalError({
           margin: 0,
           fontFamily:
             "-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif",
-          background: "#FFFCF5",
+          background: "#F2F6F3",
           color: "#1C1C1E",
         }}
       >
@@ -52,7 +52,7 @@ export default function GlobalError({
           <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0 }}>
             Something went wrong
           </h1>
-          <p style={{ maxWidth: 360, fontSize: 15, color: "#8E8E93", margin: 0 }}>
+          <p style={{ maxWidth: 360, fontSize: 15, color: "#5C6460", margin: 0 }}>
             The app failed to load correctly. This is usually temporary.
           </p>
           <div style={{ display: "flex", gap: 8 }}>
@@ -60,8 +60,8 @@ export default function GlobalError({
               onClick={() => reset()}
               style={{
                 padding: "10px 16px",
-                borderRadius: 12,
-                border: "1px solid #E8E5DC",
+                borderRadius: 999,
+                border: "1px solid #CBD5CF",
                 background: "transparent",
                 color: "#1C1C1E",
                 fontSize: 15,
@@ -74,10 +74,10 @@ export default function GlobalError({
               onClick={() => window.location.reload()}
               style={{
                 padding: "10px 16px",
-                borderRadius: 12,
+                borderRadius: 999,
                 border: "none",
-                background: "#FFCC00",
-                color: "#1C1C1E",
+                background: "#00703C",
+                color: "#FFFFFF",
                 fontSize: 15,
                 fontWeight: 600,
                 cursor: "pointer",

@@ -1,8 +1,11 @@
 "use client";
 
 import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
+import { useRenderNudge } from "@/hooks/useRenderNudge";
 
-export function RealtimeProvider({ children }: { children: React.ReactNode }) {
+/** Renders nothing itself, so its updates never re-render the page. */
+export function RealtimeProvider() {
   useRealtimeRefresh();
-  return <>{children}</>;
+  useRenderNudge();
+  return null;
 }

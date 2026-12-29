@@ -1,5 +1,5 @@
-import Image from "next/image";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { AppMark } from "@/components/layout/AppMark";
 
 export default async function LoginPage({
   searchParams,
@@ -14,19 +14,15 @@ export default async function LoginPage({
       : undefined;
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col items-center text-center">
-        <div className="flex size-16 items-center justify-center overflow-hidden rounded-2xl">
-          <Image src="/icons/icon.png" alt="CampusOS" width={64} height={64} priority />
-        </div>
-        <h1 className="mt-4 text-[28px] font-bold tracking-tight">CampusOS</h1>
-        <p className="mt-1 text-note-body text-ink-muted">
-          Sign in to your workspace.
-        </p>
+    <>
+      <div className="mb-8 flex flex-col items-center text-center">
+        <AppMark className="size-[92px] drop-shadow-[0_14px_22px_rgb(0_90_48/0.35)]" />
+        <h1 className="mt-5 text-[36px] font-bold tracking-[-0.025em]">CampusOS</h1>
+        <p className="mt-1 text-[17px] text-muted">Sign in to your workspace.</p>
       </div>
-      <div className="card p-5">
+      <div className="glass !rounded-[30px] p-5">
         <LoginForm callbackUrl={safeCallbackUrl} />
       </div>
-    </div>
+    </>
   );
 }

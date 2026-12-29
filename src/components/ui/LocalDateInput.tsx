@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/Input";
 import { isDateOnly } from "@/lib/datetime";
 
@@ -27,53 +27,37 @@ function useMounted() {
   return mounted;
 }
 
+type Props = {
+  name: string;
+  value?: Date | null;
+  id?: string;
+  required?: boolean;
+  /** Accessible name when there is no visible <label>. */
+  label?: string;
+};
+
 /**
  * Date/time pickers whose defaultValue is derived from the browser's local
  * timezone. SSR renders them empty and they remount after hydration (via a
  * key swap), so server/client timezone differences never cause hydration
  * mismatches or wrong pre-filled values.
  */
-export const LocalDateInput = forwardRef<
-  HTMLInputElement,
-  {
-    name: string;
-    value?: Date | null;
-    className?: string;
-    id?: string;
-    required?: boolean;
-    placeholder?: string;
-  }
->(function LocalDateInput({ value, ...props }, ref) {
-  const mounted = useMounted();
-  return (
-    <Input
-      key={mounted ? `m-${value?.getTime?.() ?? "x"}` : "s"}
-      type="date"
-      ref={ref}
-      defaultValue={mounted ? parts(value).date : ""}
-      {...props}
-    />
-  );
-});
+export function LocalDateInput(props: Props) {
+  return <LocalInput type="date" part="date" {...props} />;
+}
 
-export const LocalTimeInput = forwardRef<
-  HTMLInputElement,
-  {
-    name: string;
-    value?: Date | null;
-    className?: string;
-    id?: string;
-    placeholder?: string;
-  }
->(function LocalTimeInput({ value, ...props }, ref) {
+export function LocalTimeInput(props: Props) {
+  return <LocalInput type="time" part="time" {...props} />;
+}
+
+function LocalInput({ value, label, part, ...props }: Props & { type: string; part: "date" | "time" }) {
   const mounted = useMounted();
   return (
     <Input
       key={mounted ? `m-${value?.getTime?.() ?? "x"}` : "s"}
-      type="time"
-      ref={ref}
-      defaultValue={mounted ? parts(value).time : ""}
+      aria-label={label}
+      defaultValue={mounted ? parts(value)[part] : ""}
       {...props}
     />
   );
-});
+}

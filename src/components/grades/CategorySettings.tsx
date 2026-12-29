@@ -9,10 +9,6 @@ import {
   sanitizeInteger,
 } from "@/features/grades/format";
 import type { CategoryState } from "@/features/grades/types";
-import { cn } from "@/lib/utils";
-
-const fieldClass =
-  "h-8 w-14 rounded-lg border border-border-light bg-white px-1.5 text-center text-[13px] outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 dark:border-border-dark dark:bg-card-dark dark:text-ink-inverse";
 
 export function CategorySettings({
   categories,
@@ -26,24 +22,24 @@ export function CategorySettings({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[380px] border-collapse text-sm">
+      <table className="w-full min-w-[340px] border-collapse">
         <thead>
-          <tr className="text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
-            <th className="py-1.5 pl-4 pr-2 text-left">Category</th>
-            <th className="px-1 py-1.5 text-center">Weight %</th>
-            <th className="px-1 py-1.5 text-center">Qty</th>
-            <th className="py-1.5 pl-1 pr-4 text-center">% each</th>
+          <tr className="text-[13px] text-muted">
+            <th className="py-2 pl-5 pr-2 text-left font-medium">Category</th>
+            <th className="px-1 py-2 text-center font-medium">Weight %</th>
+            <th className="px-1 py-2 text-center font-medium">Qty</th>
+            <th className="py-2 pl-1 pr-5 text-center font-medium">% each</th>
           </tr>
         </thead>
         <tbody>
           {categories.map((category) => (
             <tr key={category.id}>
-              <td className="py-1 pl-4 pr-2">
-                <span className="block whitespace-nowrap text-[13px] font-medium">
+              <td className="py-1.5 pl-5 pr-2">
+                <span className="block whitespace-nowrap text-[15px] font-medium">
                   {category.name}
                 </span>
               </td>
-              <td className="px-1 py-1 text-center">
+              <td className="px-1 py-1.5 text-center">
                 <input
                   type="text"
                   inputMode="decimal"
@@ -54,10 +50,10 @@ export function CategorySettings({
                       weight: sanitizeDecimal(event.target.value),
                     })
                   }
-                  className={cn(fieldClass)}
+                  className="cell h-11 w-[72px]"
                 />
               </td>
-              <td className="px-1 py-1 text-center">
+              <td className="px-1 py-1.5 text-center">
                 <input
                   type="text"
                   inputMode="numeric"
@@ -68,18 +64,18 @@ export function CategorySettings({
                       quantity: sanitizeInteger(event.target.value),
                     })
                   }
-                  className={cn(fieldClass)}
+                  className="cell h-11 w-[72px]"
                 />
               </td>
-              <td className="whitespace-nowrap px-1 py-1 text-center text-[13px] font-semibold">
+              <td className="whitespace-nowrap px-1 py-1.5 text-center text-[15px] font-semibold tabular-nums">
                 {formatPercent(perActivityWeight(category))}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="px-4 pb-2 pt-2 text-[11px] leading-relaxed text-ink-muted">
-        <span className="font-medium text-ink dark:text-ink-inverse">Qty</span>{" "}
+      <p className="px-5 pb-3 pt-3 text-[13px] leading-relaxed text-muted">
+        <span className="font-medium text-ink">Qty</span>{" "}
         is the number of activities in that category. Each active activity is
         worth the same share of the category&apos;s weight.
       </p>

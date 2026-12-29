@@ -1,93 +1,55 @@
 "use client";
 
 import Link from "next/link";
-
-import { ChevronRight, Check, Plus } from "lucide-react";
-import { useTransition, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
-import { enrollSubjectAction, unenrollSubjectAction } from "@/features/subjects/enrollmentActions";
+import { RowButton } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
+import { useEnroll } from "@/components/subjects/useEnroll";
+import type { CSSProperties } from "react";
 import type { Subject } from "@prisma/client";
 
+/** One subject row. Pass `enrolled` to show the enroll button. */
 export function SubjectCard({
   subject,
   enrolled,
-  canToggle = true,
-  showIndicator = true,
 }: {
   subject: Subject & { _count?: { tasks: number } };
   enrolled?: boolean;
-  canToggle?: boolean;
-  showIndicator?: boolean;
 }) {
-  const [isPending, startTransition] = useTransition();
-  const router = useRouter();
-  const prevPending = useRef(isPending);
-
-  useEffect(() => {
-    if (prevPending.current && !isPending) {
-      router.refresh();
-    }
-    prevPending.current = isPending;
-  }, [isPending, router]);
-
-  const toggleEnroll = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!canToggle) return;
-    // Awaiting inside an async transition keeps `isPending` true until the
-    // DB write actually completes — otherwise the follow-up router.refresh()
-    // races the action and the UI appears not to update.
-    startTransition(async () => {
-      if (enrolled) {
-        await unenrollSubjectAction(subject.id);
-      } else {
-        await enrollSubjectAction(subject.id);
-      }
-      router.refresh();
-    });
-  };
+  const { pending, toggle } = useEnroll(subject.id, !!enrolled);
+  const details = [
+    subject.professor && `Prof. ${subject.professor}`,
+    subject._count?.tasks && `${subject._count.tasks} ${subject._count.tasks === 1 ? "task" : "tasks"}`,
+  ].filter(Boolean);
 
   return (
-    <Link href={`/subjects/${subject.id}`}>
-      <div className="flex items-center gap-3 px-4 py-3">
+    <div className="press-row flex items-center pr-3">
+      <Link href={`/subjects/${subject.id}`} className="flex min-h-[68px] min-w-0 flex-1 items-center gap-3.5 py-3 pl-4 pr-3">
         <span
-          className="size-2.5 shrink-0 rounded-full"
-          style={{ backgroundColor: subject.color }}
-        />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-note-body font-medium">
-            {subject.classCode ? `[${subject.classCode}] ` : ""}{subject.name}
-          </p>
-          <p className="truncate text-note-caption text-ink-muted">
-            {subject.professor ? `Prof. ${subject.professor}` : ""}
-            {subject._count?.tasks ? `${subject.professor ? " · " : ""}${subject._count.tasks} tasks` : ""}
-          </p>
-        </div>
-        {canToggle ? (
-          <button
-            onClick={toggleEnroll}
-            disabled={isPending}
-            className={`flex size-8 shrink-0 items-center justify-center rounded-full transition ${
-              enrolled
-                ? "bg-success/15 text-success hover:bg-success/25"
-                : "bg-ink/5 text-ink-muted hover:bg-ink/10 dark:bg-ink-inverse/10 dark:hover:bg-ink-inverse/15"
-            }`}
-            aria-label={enrolled ? "Unenroll" : "Enroll"}
-          >
-            {isPending ? (
-              <span className="size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-            ) : enrolled ? (
-              <Check className="size-4" />
-            ) : (
-              <Plus className="size-4" />
-            )}
-          </button>
-        ) : showIndicator && enrolled ? (
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
-            <Check className="size-4" />
+          className="glass-icon size-10"
+          style={{ "--hi": `${subject.color}CC`, "--lo": subject.color } as CSSProperties}
+        >
+          <Icon name="book" className="" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[16px] font-medium">
+            {subject.classCode ? `[${subject.classCode}] ` : ""}
+            {subject.name}
           </span>
-        ) : null}
-      </div>
-    </Link>
+          {details.length > 0 && <span className="block truncate text-[13px] text-muted">{details.join(" · ")}</span>}
+        </span>
+      </Link>
+      {enrolled === undefined ? (
+        <Icon name="right" className="mr-1 size-4 text-muted" />
+      ) : (
+        <RowButton
+          icon={enrolled ? "check" : "plus"}
+          tone={enrolled ? "success" : "default"}
+          label={`${enrolled ? "Unenroll from" : "Enroll in"} ${subject.name}`}
+          busy={pending}
+          disabled={pending}
+          onClick={toggle}
+        />
+      )}
+    </div>
   );
 }

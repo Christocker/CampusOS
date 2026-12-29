@@ -1,10 +1,12 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
 import { isDateOnly } from "@/lib/datetime";
 
-/** Merge conditional class names with Tailwind conflict resolution. */
+/**
+ * Joins conditional class names. It does not resolve conflicting Tailwind
+ * classes, so don't pass e.g. a new padding to a component that sets its own.
+ */
 export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
+  return clsx(inputs);
 }
 
 /**

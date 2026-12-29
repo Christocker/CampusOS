@@ -2,10 +2,10 @@
 
 import { useTransition, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Trash2, Shield, User } from "lucide-react";
 import { deleteUserAction, changeUserRoleAction } from "@/features/admin/actions";
 import { initials } from "@/lib/utils";
-import { Spinner } from "@/components/ui/Spinner";
+import { RowButton } from "@/components/ui/Button";
+import { confirmAlert, showError } from "@/components/ui/AlertHost";
 
 export type ManagedUser = {
   id: string;
@@ -26,104 +26,74 @@ function Row({
   const router = useRouter();
   const isSelf = u.id === currentUserId;
 
-  const toggleRole = () => {
-    const next = u.role === "ADMIN" ? "STUDENT" : "ADMIN";
-    if (
-      !confirm(
-        `Change ${u.name}'s role to ${next}? They ${next === "ADMIN" ? "will get" : "will lose"} admin access.`,
-      )
-    )
-      return;
-    setBusy("role");
+  const run = (kind: "role" | "del", action: () => Promise<{ error?: string }>) => {
+    setBusy(kind);
     start(async () => {
-      const res = await changeUserRoleAction(u.id, next);
+      const res = await action();
       setBusy(null);
-      if (res?.error) {
-        alert(res.error);
-        return;
-      }
+      if (res?.error) return showError(res.error);
       router.refresh();
     });
   };
 
-  const remove = () => {
-    if (
-      !confirm(
-        `Delete ${u.name}? Their subjects, tasks and groups they own will be permanently removed.`,
-      )
-    )
-      return;
-    setBusy("del");
-    start(async () => {
-      const res = await deleteUserAction(u.id);
-      setBusy(null);
-      if (res?.error) {
-        alert(res.error);
-        return;
-      }
-      router.refresh();
+  const toggleRole = async () => {
+    const next = u.role === "ADMIN" ? "STUDENT" : "ADMIN";
+    const ok = await confirmAlert({
+      title: `Make ${u.name} ${next === "ADMIN" ? "an admin" : "a student"}?`,
+      message: `They ${next === "ADMIN" ? "will get" : "will lose"} admin access.`,
+      confirm: "Change role",
     });
+    if (ok) run("role", () => changeUserRoleAction(u.id, next));
+  };
+
+  const remove = async () => {
+    const ok = await confirmAlert({
+      title: `Delete ${u.name}?`,
+      message: "Their account and the tasks they created will be permanently removed.",
+      confirm: "Delete",
+      destructive: true,
+    });
+    if (ok) run("del", () => deleteUserAction(u.id));
   };
 
   return (
-    <div className="flex items-center gap-3 p-3.5">
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+    <div className="flex min-h-[68px] items-center gap-3 px-4 py-3">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand/[0.14] text-[14px] font-bold text-tint">
         {initials(u.name)}
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{u.name}</p>
-        <p className="truncate text-xs text-ink-muted">{u.email}</p>
-      </div>
-      <span
-        className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
-          u.role === "ADMIN"
-            ? "bg-warning/15 text-warning"
-            : "bg-ink/5 text-ink-muted dark:bg-ink-inverse/10"
-        }`}
-      >
-        {u.role}
       </span>
-      <div className="flex shrink-0 gap-1">
-        <button
-          type="button"
-          disabled={pending || isSelf}
-          title={isSelf ? "You cannot change your own role" : "Toggle role"}
-          onClick={toggleRole}
-          className="flex size-8 items-center justify-center rounded-full bg-ink/5 text-ink-muted hover:bg-ink/10 disabled:opacity-50 dark:bg-ink-inverse/10 dark:hover:bg-ink-inverse/15"
-          aria-label="Toggle role"
-        >
-          {busy === "role" ? (
-            <Spinner className="size-3.5" />
-          ) : u.role === "ADMIN" ? (
-            <Shield className="size-3.5" />
-          ) : (
-            <User className="size-3.5" />
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-2 text-[16px] font-medium">
+          <span className="truncate">{u.name}</span>
+          {u.role === "ADMIN" && (
+            <span className="shrink-0 rounded-full bg-warning/[0.13] px-2 py-0.5 text-[12px] font-semibold text-warning">Admin</span>
           )}
-        </button>
-        <button
-          type="button"
+        </p>
+        <p className="truncate text-[13px] text-muted">{u.email}</p>
+      </div>
+      <div className="flex shrink-0 gap-3">
+        <RowButton
+          icon={u.role === "ADMIN" ? "shield" : "user"}
+          label={isSelf ? "You cannot change your own role" : `Change role of ${u.name}`}
+          busy={busy === "role"}
           disabled={pending || isSelf}
-          title={isSelf ? "You cannot delete your own account" : "Delete user"}
+          onClick={toggleRole}
+        />
+        <RowButton
+          icon="trash"
+          tone="danger"
+          label={isSelf ? "You cannot delete your own account" : `Delete ${u.name}`}
+          busy={busy === "del"}
+          disabled={pending || isSelf}
           onClick={remove}
-          className="flex size-8 items-center justify-center rounded-full bg-danger/10 text-danger hover:bg-danger/15 disabled:opacity-50"
-          aria-label="Delete user"
-        >
-          {busy === "del" ? <Spinner className="size-3.5" /> : <Trash2 className="size-3.5" />}
-        </button>
+        />
       </div>
     </div>
   );
 }
 
-export function UserManager({
-  users,
-  currentUserId,
-}: {
-  users: ManagedUser[];
-  currentUserId: string;
-}) {
+export function UserManager({ users, currentUserId }: { users: ManagedUser[]; currentUserId: string }) {
   return (
-    <div className="divide-y divide-border-light overflow-hidden rounded-2xl bg-card-light dark:divide-border-dark dark:bg-card-dark">
+    <div className="glass rows rows-long overflow-hidden">
       {users.map((u) => (
         <Row key={u.id} u={u} currentUserId={currentUserId} />
       ))}

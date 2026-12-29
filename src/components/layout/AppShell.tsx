@@ -1,23 +1,25 @@
 import { getCurrentUser } from "@/lib/session";
 import { getUsableSubjects } from "@/lib/enrollment";
-import { BottomNav } from "@/components/layout/BottomNav";
+import { Navigation } from "@/components/layout/Navigation";
 import { RealtimeProvider } from "@/components/layout/RealtimeProvider";
-import type { Subject } from "@prisma/client";
 
 export async function AppShell({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
-
   // Cached per request: deduped with the dashboard which uses the same call.
-  const subjects: Subject[] = user
-    ? await getUsableSubjects(user.id)
-    : [];
+  // Send just what the create forms need.
+  const subjects = (user ? await getUsableSubjects(user.id) : []).map(({ id, name, classCode }) => ({
+    id,
+    name,
+    classCode,
+  }));
 
   return (
-    <RealtimeProvider>
-      <div className="mx-auto flex min-h-dvh max-w-2xl flex-col">
-        <main className="flex-1 px-4 pb-28 pt-4">{children}</main>
-        <BottomNav subjects={subjects} />
-      </div>
-    </RealtimeProvider>
+    <>
+      <RealtimeProvider />
+      <Navigation subjects={subjects} name={user?.name ?? ""} isAdmin={user?.role === "ADMIN"} />
+      <main className="mx-auto min-h-dvh max-w-2xl px-4 pb-[calc(120px+env(safe-area-inset-bottom))] sm:px-6 lg:ml-[272px] lg:mr-0 lg:max-w-none lg:pb-12 xl:px-10">
+        <div className="mx-auto max-w-5xl">{children}</div>
+      </main>
+    </>
   );
 }

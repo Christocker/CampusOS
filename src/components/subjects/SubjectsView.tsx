@@ -1,88 +1,73 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
-import { ScreenHeader } from "@/components/layout/ScreenHeader";
+import { Screen } from "@/components/layout/Screen";
 import { SubjectCard } from "@/components/subjects/SubjectCard";
-import { SubjectFormModal } from "@/components/subjects/SubjectFormModal";
+import { SubjectFormModal } from "@/components/forms";
 import { Button } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
+import { Segmented } from "@/components/ui/Segmented";
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { Subject } from "@prisma/client";
-
-type SubjectWithCount = Subject & { _count?: { tasks: number } };
 
 export function SubjectsView({
   subjects,
   enrolledIds,
 }: {
-  subjects: SubjectWithCount[];
+  subjects: (Subject & { _count?: { tasks: number } })[];
   enrolledIds: string[];
 }) {
   const [open, setOpen] = useState(false);
   const [show, setShow] = useState<"enrolled" | "all">("enrolled");
 
-  const enrolled = subjects.filter((s) => enrolledIds.includes(s.id));
+  const enrolledSet = new Set(enrolledIds);
+  const enrolled = subjects.filter((s) => enrolledSet.has(s.id));
   const display = show === "enrolled" ? enrolled : subjects;
 
   return (
-    <div>
-      <ScreenHeader
+    <>
+      <Screen
         title="Subjects"
         subtitle={`${enrolled.length} enrolled`}
-        action={
+        className="space-y-4"
+        actions={
           <Button size="sm" onClick={() => setOpen(true)}>
-            <Plus className="size-4" /> New
+            <Icon name="plus" className="size-[18px]" /> New
           </Button>
         }
-      />
-
-      <div className="no-scrollbar -mx-1 mb-4 flex gap-2 overflow-x-auto px-1">
-        {(["enrolled", "all"] as const).map((v) => (
-          <button
-            key={v}
-            onClick={() => setShow(v)}
-            className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium capitalize transition ${
-              show === v
-                ? "bg-primary text-ink"
-                : "bg-ink/5 text-ink-muted dark:bg-ink-inverse/10 dark:text-ink-inverse/70"
-            }`}
-          >
-            {v === "enrolled" ? `Enrolled (${enrolled.length})` : `All (${subjects.length})`}
-          </button>
-        ))}
-      </div>
-
-      {display.length ? (
-        <div className="card divide-y divide-separator-light overflow-hidden dark:divide-separator-dark">
-          {display.map((s) => (
-            <SubjectCard key={s.id} subject={s} enrolled={enrolledIds.includes(s.id)} />
-          ))}
-        </div>
-      ) : show === "enrolled" ? (
-        <EmptyState
-          icon={<Plus className="size-5" />}
-          title="No subjects enrolled"
-          description="Browse all subjects and enroll in the ones you're taking."
-          action={
-            <Button size="sm" onClick={() => setShow("all")}>
-              Browse subjects
-            </Button>
-          }
+      >
+        <Segmented
+          label="Which subjects to show"
+          value={show}
+          onChange={setShow}
+          options={[
+            { value: "enrolled", label: `Enrolled (${enrolled.length})` },
+            { value: "all", label: `All (${subjects.length})` },
+          ]}
         />
-      ) : (
-        <EmptyState
-          icon={<Plus className="size-5" />}
-          title="No subjects yet"
-          description="Add a subject to get started."
-          action={
-            <Button size="sm" onClick={() => setOpen(true)}>
-              <Plus className="size-4" /> Add subject
-            </Button>
-          }
-        />
-      )}
-
-      {open && <SubjectFormModal open onClose={() => setOpen(false)} />}
-    </div>
+        {display.length ? (
+          <div key={show} className="glass rows rows-long overflow-hidden">
+            {display.map((s) => (
+              <SubjectCard key={s.id} subject={s} enrolled={enrolledSet.has(s.id)} />
+            ))}
+          </div>
+        ) : show === "enrolled" ? (
+          <EmptyState
+            icon="book"
+            title="No subjects enrolled"
+            description="Browse all subjects and enroll in the ones you're taking."
+            action={<Button onClick={() => setShow("all")}>Browse subjects</Button>}
+          />
+        ) : (
+          <EmptyState
+            icon="book"
+            title="No subjects yet"
+            description="Add a subject to get started."
+            action={<Button onClick={() => setOpen(true)}>Add subject</Button>}
+          />
+        )}
+      </Screen>
+      {open && <SubjectFormModal onClose={() => setOpen(false)} />}
+    </>
   );
 }

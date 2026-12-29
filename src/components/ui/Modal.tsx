@@ -1,87 +1,143 @@
 "use client";
 
-import { cn } from "@/lib/utils";
-import { X } from "lucide-react";
-import { AnimatePresence, motion } from "framer-motion";
-import { useEffect, useRef, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
+import { Icon } from "@/components/ui/Icon";
 
-type Props = {
-  open: boolean;
-  onClose: () => void;
-  title?: ReactNode;
-  description?: ReactNode;
-  children: ReactNode;
-  className?: string;
-};
+export type SheetHandle = { close: () => void };
 
-// Reference-count open modals so stacked modals don't prematurely re-enable
-// background scrolling when the top one closes.
+// Reference-count open sheets so closing the top one of a stack doesn't
+// re-enable background scrolling early.
 let openCount = 0;
+export function lockScroll() {
+  if (++openCount === 1) document.documentElement.style.overflow = "hidden";
+  return () => {
+    if (--openCount === 0) document.documentElement.style.overflow = "";
+  };
+}
 
-export function Modal({ open, onClose, title, description, children, className }: Props) {
-  // Keep the latest onClose in a ref so the effect only depends on `open`.
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+const EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+const isPhone = () => window.matchMedia("(max-width: 639px)").matches;
+
+/**
+ * Bottom sheet on phones, centred panel on larger screens. Mount it to open.
+ * Built on <dialog>, which gives focus trapping, Escape and the top layer for
+ * free. Dragging writes to the element directly, so React never re-renders
+ * during a gesture. `ref.close()` plays the exit before calling `onClose`.
+ */
+export const Modal = forwardRef<
+  SheetHandle,
+  { onClose: () => void; title: string; description?: string; children: ReactNode }
+>(function Modal({ onClose, title, description, children }, ref) {
+  const el = useRef<HTMLDialogElement>(null);
+  const closing = useRef(false);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  const close = useCallback(() => {
+    const d = el.current;
+    if (!d || closing.current) return;
+    closing.current = true;
+    d.dataset.closing = "";
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const to = isPhone()
+      ? { transform: "translate3d(0, 100%, 0)" }
+      : { transform: "scale(0.96)", opacity: 0 };
+    const exit = d.animate(to, { duration: reduce ? 1 : 240, easing: EASE, fill: "forwards" });
+    // Browsers may pause animations in the background; never wait on one forever.
+    void Promise.race([exit.finished.catch(() => {}), new Promise((r) => setTimeout(r, 400))]).then(() =>
+      onCloseRef.current(),
+    );
+  }, []);
+
+  useImperativeHandle(ref, () => ({ close }), [close]);
 
   useEffect(() => {
-    if (!open) return;
-    openCount += 1;
-    document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
-    document.addEventListener("keydown", onKey);
+    const d = el.current;
+    if (!d) return;
+    if (!d.open) d.showModal();
+    const unlock = lockScroll();
     return () => {
-      openCount = Math.max(0, openCount - 1);
-      if (openCount === 0) document.body.style.overflow = "";
-      document.removeEventListener("keydown", onKey);
+      unlock();
+      d.close();
     };
-  }, [open]);
+  }, []);
 
-  if (typeof document === "undefined") return null;
+  // Drag the header down to dismiss.
+  const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
+  const onPointerDown = (e: PointerEvent<HTMLElement>) => {
+    if (!isPhone() || closing.current || (e.target as Element).closest("button")) return;
+    drag.current = { y: e.clientY, t: e.timeStamp, dy: 0 };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    el.current!.style.transition = "none";
+  };
+  const onPointerMove = (e: PointerEvent) => {
+    if (!drag.current) return;
+    const raw = e.clientY - drag.current.y;
+    // Pulling up is allowed a little, with resistance.
+    drag.current.dy = raw > 0 ? raw : -Math.sqrt(-raw);
+    el.current!.style.transform = `translate3d(0, ${Math.max(0, drag.current.dy)}px, 0)`;
+  };
+  const onPointerUp = (e: PointerEvent) => {
+    const g = drag.current;
+    if (!g) return;
+    drag.current = null;
+    const speed = g.dy / Math.max(1, e.timeStamp - g.t);
+    if (g.dy > 120 || (g.dy > 24 && speed > 0.5)) return close();
+    const d = el.current!;
+    d.style.transition = `transform 0.4s ${EASE}`;
+    d.style.transform = "";
+  };
 
-  return createPortal(
-    <AnimatePresence>
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-          <motion.div
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-          />
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            className={cn(
-              "relative z-10 w-full max-w-lg rounded-t-3xl sm:rounded-3xl glass p-5 pb-7 sm:pb-8 max-h-[90vh] overflow-y-auto",
-              className,
-            )}
-            initial={{ y: 40, opacity: 0, scale: 0.98 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
-            exit={{ y: 40, opacity: 0, scale: 0.98 }}
-            transition={{ type: "spring", damping: 30, stiffness: 320 }}
+  return (
+    <dialog
+      ref={el}
+      className="sheet"
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <header
+        className="relative shrink-0 cursor-grab touch-none select-none px-5 pb-3 pt-6 sm:cursor-default"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        <span className="absolute left-1/2 top-2 h-[5px] w-9 -translate-x-1/2 rounded-full bg-ink/20 sm:hidden" />
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            {/* First focus target, so phones don't open the keyboard. */}
+            <h2 tabIndex={-1} autoFocus className="text-[22px] font-bold tracking-tight">
+              {title}
+            </h2>
+            {description && <p className="text-[15px] text-muted">{description}</p>}
+          </div>
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Close"
+            className="press flex size-11 shrink-0 items-center justify-center rounded-full bg-ink/[0.08] text-muted"
           >
-            <div className="mb-4 flex items-start justify-between gap-4">
-              <div>
-                {title && <h2 className="text-lg font-semibold">{title}</h2>}
-                {description && (
-                  <p className="mt-0.5 text-sm text-ink-muted">{description}</p>
-                )}
-              </div>
-              <button
-                onClick={onClose}
-                className="rounded-full p-2 text-ink-muted hover:bg-ink/5 dark:hover:bg-ink-inverse/10"
-                aria-label="Close"
-              >
-                <X className="size-5" />
-              </button>
-            </div>
-            {children}
-          </motion.div>
+            <Icon name="x" className="size-[18px]" strokeWidth={2.8} />
+          </button>
         </div>
-      )}
-    </AnimatePresence>,
-    document.body,
+      </header>
+      <div className="sheet-body px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-1">{children}</div>
+    </dialog>
   );
-}
+});

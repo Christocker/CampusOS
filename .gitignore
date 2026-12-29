@@ -26,3 +26,5 @@ tunnel-url.txt.err
 
 .vercel
 .env*
+!.env.example
+*.dump

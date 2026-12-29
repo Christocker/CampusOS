@@ -1,405 +1,288 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { useMemo, useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, ChevronLeft, ChevronRight, Trash2, Pencil } from "lucide-react";
-import { ScreenHeader } from "@/components/layout/ScreenHeader";
-import { Button } from "@/components/ui/Button";
-import { Spinner } from "@/components/ui/Spinner";
-import { EventFormModal } from "@/components/calendar/EventFormModal";
+import { Screen, SectionTitle } from "@/components/layout/Screen";
+import { EventFormModal } from "@/components/forms";
+import { Button, RowButton, roundClass } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
+import { Segmented } from "@/components/ui/Segmented";
+import { confirmAlert, showError } from "@/components/ui/AlertHost";
 import { cn, formatDeadline } from "@/lib/utils";
 import { EVENT_TYPE } from "@/lib/constants";
 import { deleteEventAction } from "@/features/calendar/actions";
 import type { Subject, Task, CalendarEvent } from "@prisma/client";
 
-type TaskWithSubject = Task & { subject?: Subject | null };
+type Item = { id: string; title: string; date: Date; color: string; href?: string };
+type View = "month" | "week" | "day";
 
-type Item = {
-  id: string;
-  title: string;
-  date: Date;
-  color: string;
-  href?: string;
-  kind: "task" | "event";
-};
-
+const VIEWS = [
+  { value: "month", label: "Month" },
+  { value: "week", label: "Week" },
+  { value: "day", label: "Day" },
+] as const;
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
 
-function sameDay(a: Date, b: Date) {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
-}
-
-function DayItemRow({
-  it,
-  onDeleteEvent,
-  onEditEvent,
-  deleting,
-}: {
-  it: Item;
-  onDeleteEvent?: (id: string) => void;
-  onEditEvent?: (id: string) => void;
-  deleting?: boolean;
-}) {
-  const body = (
-    <>
-      <span className="size-2.5 rounded-full" style={{ backgroundColor: it.color }} />
-      <span className="flex-1 truncate font-medium">{it.title}</span>
-      <span className="text-xs text-ink-muted">{formatDeadline(it.date)}</span>
-    </>
-  );
-  return (
-    <div className="card flex items-center gap-3 p-3">
-      {it.href ? (
-        <Link href={it.href} className="flex flex-1 min-w-0 items-center gap-3">
-          {body}
-        </Link>
-      ) : (
-        <div className="flex flex-1 min-w-0 items-center gap-3">{body}</div>
-      )}
-      {it.kind === "event" && onEditEvent && (
-        <button
-          type="button"
-          disabled={deleting}
-          onClick={() => onEditEvent(it.id)}
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-ink/5 text-ink-muted hover:bg-ink/10 disabled:opacity-50 dark:bg-ink-inverse/10"
-          aria-label="Edit event"
-        >
-          <Pencil className="size-3.5" />
-        </button>
-      )}
-      {it.kind === "event" && onDeleteEvent && (
-        <button
-          type="button"
-          disabled={deleting}
-          onClick={() => onDeleteEvent(it.id)}
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-danger/10 text-danger hover:bg-danger/15 disabled:opacity-50"
-          aria-label="Delete event"
-        >
-          {deleting ? <Spinner className="size-3.5" /> : <Trash2 className="size-3.5" />}
-        </button>
-      )}
-    </div>
-  );
-}
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, d.getHours(), d.getMinutes());
 
 export function CalendarView({
   tasks,
   events,
   subjects,
 }: {
-  tasks: TaskWithSubject[];
+  tasks: (Task & { subject?: Subject | null })[];
   events: CalendarEvent[];
   subjects: Subject[];
 }) {
-  const [view, setView] = useState<"month" | "week" | "day">("month");
-  const [cursor, setCursor] = useState(new Date());
-  const [selected, setSelected] = useState(new Date());
-  const [eventOpen, setEventOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [view, setView] = useState<View>("month");
+  const [selected, setSelected] = useState(() => new Date());
+  const [dir, setDir] = useState(1);
+  const [form, setForm] = useState<{ event?: CalendarEvent } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [, start] = useTransition();
   const router = useRouter();
-  const [deleting, startDelete] = useTransition();
+  const today = dayKey(new Date());
 
-  // Compute "today" once per render (was per cell -> inconsistent across
-  // a midnight-spanning render pass).
-  const today = new Date();
-
-  const items = useMemo<Item[]>(() => {
-    const fromTasks: Item[] = tasks
-      .filter((t) => t.deadline)
-      .map((t) => ({
+  // Group once by day, so each cell is a lookup rather than a scan.
+  const byDay = useMemo(() => {
+    const items: Item[] = [
+      ...tasks.map((t) => ({
         id: t.id,
         title: t.title,
         date: new Date(t.deadline!),
         color: t.subject?.color ?? "#007AFF",
         href: `/tasks/${t.id}`,
-        kind: "task" as const,
-      }));
-    const fromEvents: Item[] = events.map((e) => ({
-      id: e.id,
-      title: e.title,
-      date: new Date(e.start),
-      color: EVENT_TYPE[e.type].color,
-      kind: "event" as const,
-    }));
-    return [...fromTasks, ...fromEvents];
+      })),
+      ...events.map((e) => ({ id: e.id, title: e.title, date: new Date(e.start), color: EVENT_TYPE[e.type].color })),
+    ].sort((a, b) => a.date.getTime() - b.date.getTime());
+    const map = new Map<string, Item[]>();
+    for (const item of items) {
+      const key = dayKey(item.date);
+      const list = map.get(key);
+      if (list) list.push(item);
+      else map.set(key, [item]);
+    }
+    return map;
   }, [tasks, events]);
 
-  const shift = (dir: number) => {
-    const n = new Date(cursor);
-    if (view === "month") {
-      n.setDate(1);
-      n.setMonth(n.getMonth() + dir);
-      setCursor(n);
-      // Keep the selected-day panel consistent with the visible month.
-      setSelected(n);
-    } else if (view === "week") {
-      n.setDate(n.getDate() + dir * 7);
-      setCursor(n);
-      setSelected(n);
-    } else {
-      n.setDate(n.getDate() + dir);
-      setCursor(n);
-      setSelected(n);
-    }
-  };
-
-  const monthGrid = useMemo(() => {
-    const year = cursor.getFullYear();
-    const month = cursor.getMonth();
-    const first = new Date(year, month, 1);
-    const lead = first.getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const cells: (Date | null)[] = [];
-    for (let i = 0; i < lead; i++) cells.push(null);
-    for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d));
-    while (cells.length % 7 !== 0) cells.push(null);
-    return cells;
-  }, [cursor]);
-
-  const selectedItems = useMemo(
-    () =>
-      items
-        .filter((i) => sameDay(i.date, selected))
-        .sort((a, b) => a.date.getTime() - b.date.getTime()),
-    [items, selected],
-  );
-
-  const weekDays = useMemo(() => {
-    const base = new Date(cursor);
-    const day = base.getDay();
-    base.setDate(base.getDate() - day);
-    return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date(base);
-      d.setDate(base.getDate() + i);
-      return d;
-    });
-  }, [cursor]);
-
-  const openDay = (d: Date) => {
+  const go = (d: Date) => {
+    setDir(d < selected ? -1 : 1);
     setSelected(d);
-    setCursor(d);
-    setView("day");
+  };
+  const shift = (n: number) => {
+    if (view === "month") go(new Date(selected.getFullYear(), selected.getMonth() + n, 1));
+    else go(addDays(selected, view === "week" ? n * 7 : n));
   };
 
-  const onDeleteEvent = (id: string) => {
-    if (!confirm("Delete this event?")) return;
+  const year = selected.getFullYear();
+  const month = selected.getMonth();
+  const weekStart = addDays(selected, -selected.getDay());
+  const days: (Date | null)[] =
+    view === "week"
+      ? Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
+      : [
+          ...Array<null>(new Date(year, month, 1).getDay()).fill(null),
+          ...Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, i) => new Date(year, month, i + 1)),
+        ];
+
+  const dayLabel = selected.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const label =
+    view === "month"
+      ? selected.toLocaleDateString(undefined, { month: "long", year: "numeric" })
+      : view === "week"
+        ? `Week of ${weekStart.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
+        : selected.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  const selectedItems = byDay.get(dayKey(selected)) ?? [];
+
+  const remove = async (id: string) => {
+    const ok = await confirmAlert({ title: "Delete this event?", message: "This can’t be undone.", confirm: "Delete", destructive: true });
+    if (!ok) return;
     setDeletingId(id);
-    startDelete(async () => {
+    start(async () => {
       const res = await deleteEventAction(id);
       setDeletingId(null);
-      if (res?.error) alert(res.error);
+      if (res?.error) showError(res.error);
       router.refresh();
     });
   };
 
-  const openEditEvent = (id: string) => {
-    setEditingId(id);
-    setEventOpen(true);
-  };
-
-  const editingEvent = editingId
-    ? events.find((e) => e.id === editingId) ?? null
-    : null;
-
-  const label =
-    view === "month"
-      ? cursor.toLocaleDateString(undefined, { month: "long", year: "numeric" })
-      : view === "week"
-        ? `Week of ${cursor.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
-        : selected.toLocaleDateString(undefined, {
-            weekday: "long",
-            month: "long",
-            day: "numeric",
-          });
-
   return (
-    <div>
-      <ScreenHeader
+    <>
+      <Screen
         title="Calendar"
-        action={
-          <Button size="sm" onClick={() => setEventOpen(true)}>
-            <Plus className="size-4" /> Event
+        className="space-y-5"
+        actions={
+          <Button size="sm" onClick={() => setForm({})}>
+            <Icon name="plus" className="size-[18px]" /> Event
           </Button>
         }
-      />
+      >
+        <Segmented label="Calendar view" options={VIEWS} value={view} onChange={setView} />
 
-      <div className="mb-4 flex items-center justify-between">
-        <div className="no-scrollbar flex gap-2 overflow-x-auto">
-          {(["month", "week", "day"] as const).map((v) => (
-            <button
-              key={v}
-              onClick={() => setView(v)}
-              className={cn(
-                "rounded-full px-4 py-1.5 text-sm font-medium capitalize transition",
-                view === v
-                  ? "bg-primary text-ink"
-                  : "bg-ink/5 text-ink-muted dark:bg-ink-inverse/10 dark:text-ink-inverse/70",
-              )}
-            >
-              {v}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-1">
-          <button onClick={() => shift(-1)} className="rounded-full p-2 text-ink-muted hover:bg-ink/5 dark:hover:bg-ink-inverse/10" aria-label="Previous">
-            <ChevronLeft className="size-5" />
-          </button>
-          <button onClick={() => shift(1)} className="rounded-full p-2 text-ink-muted hover:bg-ink/5 dark:hover:bg-ink-inverse/10" aria-label="Next">
-            <ChevronRight className="size-5" />
-          </button>
-        </div>
-      </div>
-
-      {view === "month" && (
-        <div className="card p-3">
-          <p className="mb-2 text-center text-sm font-semibold capitalize">{label}</p>
-          <div className="grid grid-cols-7 gap-1 text-center text-xs text-ink-muted">
-            {WEEKDAYS.map((w, i) => (
-              <div key={i} className="py-1 font-medium">
-                {w}
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 gap-1">
-            {monthGrid.map((d, i) => {
-              if (!d) return <div key={i} />;
-              const dayItems = items.filter((it) => sameDay(it.date, d));
-              const isToday = sameDay(d, today);
-              const isSel = sameDay(d, selected);
-              return (
-                <button
-                  key={i}
-                  onClick={() => setSelected(d)}
-                  onDoubleClick={() => openDay(d)}
-                  className={cn(
-                    "flex min-h-[52px] flex-col rounded-lg p-1 text-left transition",
-                    isSel ? "bg-primary/10" : "hover:bg-ink/5 dark:hover:bg-ink-inverse/10",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "mb-0.5 flex size-6 items-center justify-center rounded-full text-xs",
-                      isToday && "bg-primary text-white",
-                    )}
-                  >
-                    {d.getDate()}
-                  </span>
-                  <div className="flex flex-col gap-0.5">
-                    {dayItems.slice(0, 2).map((it) => (
-                      <span
-                        key={it.id}
-                        className="truncate rounded px-1 py-0.5 text-[9px] leading-tight text-white"
-                        style={{ backgroundColor: it.color }}
-                        title={it.title}
-                      >
-                        {it.title}
-                      </span>
-                    ))}
-                    {dayItems.length > 2 && (
-                      <span className="text-[10px] leading-none text-ink-muted">
-                        +{dayItems.length - 2}
-                      </span>
-                    )}
-                  </div>
+        <div className="lg:grid lg:grid-cols-[1.5fr_1fr] lg:items-start lg:gap-6">
+          <div className={cn("glass overflow-hidden p-3 sm:p-4", view === "day" && "lg:col-span-2")}>
+            <div className="flex items-center gap-2 pb-1 pl-2">
+              <p className="flex-1 text-[19px] font-bold tracking-tight" suppressHydrationWarning>
+                {label}
+              </p>
+              {dayKey(selected) !== today && (
+                <button type="button" onClick={() => go(new Date())} className="press h-11 px-3 text-[15px] font-semibold text-tint">
+                  Today
                 </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {view === "week" && (
-        <div className="grid grid-cols-7 gap-1.5">
-          {weekDays.map((d) => {
-            const dayItems = items.filter((it) => sameDay(it.date, d));
-            const isToday = sameDay(d, today);
-            const isSel = sameDay(d, selected);
-            return (
-              <button
-                key={d.toDateString()}
-                type="button"
-                onClick={() => setSelected(d)}
-                onDoubleClick={() => openDay(d)}
-                className={cn(
-                  "card flex flex-col p-1.5 text-left transition",
-                  isSel && "ring-2 ring-primary",
-                )}
-              >
-                <p className={cn("text-center text-xs", isToday ? "font-bold text-primary" : "text-ink-muted")}>
-                  {d.toLocaleDateString(undefined, { weekday: "short" })}
-                </p>
-                <p className={cn("text-center text-sm font-semibold", isToday && "text-primary")}>
-                  {d.getDate()}
-                </p>
-                <div className="mt-1 space-y-1">
-                  {dayItems.slice(0, 3).map((it) => (
-                    <span
-                      key={it.id}
-                      className="block truncate rounded px-1 py-0.5 text-[10px] text-white"
-                      style={{ backgroundColor: it.color }}
-                      title={it.title}
-                    >
-                      {it.title}
-                    </span>
+              )}
+              <button type="button" onClick={() => shift(-1)} className={roundClass} aria-label="Previous">
+                <Icon name="left" className="size-[18px]" />
+              </button>
+              <button type="button" onClick={() => shift(1)} className={roundClass} aria-label="Next">
+                <Icon name="right" className="size-[18px]" />
+              </button>
+            </div>
+            {view !== "day" && (
+              <>
+                <div className="grid grid-cols-7 pt-2 text-center text-[12px] font-semibold text-muted" aria-hidden="true">
+                  {WEEKDAYS.map((w, i) => (
+                    <span key={i}>{w}</span>
                   ))}
                 </div>
-              </button>
-            );
-          })}
-        </div>
-      )}
+                <div
+                  key={view === "month" ? `${year}-${month}` : dayKey(weekStart)}
+                  className="slide grid grid-cols-7 gap-y-1 pt-1"
+                  style={{ "--dir": dir } as CSSProperties}
+                >
+                  {days.map((d, i) =>
+                    d ? (
+                      <DayCell
+                        key={i}
+                        date={d}
+                        items={byDay.get(dayKey(d))}
+                        isToday={dayKey(d) === today}
+                        isSelected={dayKey(d) === dayKey(selected)}
+                        onSelect={() => setSelected(d)}
+                        onOpen={() => {
+                          setSelected(d);
+                          setView("day");
+                        }}
+                      />
+                    ) : (
+                      <span key={i} />
+                    ),
+                  )}
+                </div>
+              </>
+            )}
+          </div>
 
-      {view === "day" && (
-        <div className="card p-4">
-          <p className="mb-3 text-sm font-semibold">{label}</p>
-          {selectedItems.length ? (
-            <div className="space-y-2">
-              {selectedItems.map((it) => (
-                <DayItemRow key={it.id} it={it} onDeleteEvent={onDeleteEvent} onEditEvent={openEditEvent} deleting={deleting && deletingId === it.id} />
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-ink-muted">Nothing scheduled.</p>
-          )}
+          <section className={cn("mt-6", view === "day" ? "lg:col-span-2 lg:mt-0" : "lg:mt-0")} aria-live="polite">
+            <SectionTitle>
+              <span suppressHydrationWarning>{dayLabel}</span>
+            </SectionTitle>
+            {selectedItems.length ? (
+              <div key={dayKey(selected)} className="glass rows rise overflow-hidden">
+                {selectedItems.map((it) => (
+                  <ItemRow
+                    key={it.id}
+                    item={it}
+                    deleting={deletingId === it.id}
+                    onEdit={() => setForm({ event: events.find((e) => e.id === it.id) })}
+                    onDelete={() => remove(it.id)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="glass px-4 py-5 text-[15px] text-muted">Nothing scheduled.</p>
+            )}
+          </section>
         </div>
-      )}
+      </Screen>
 
-      {view !== "day" && (
-        <div className="mt-5">
-          <h2 className="mb-2 text-sm font-semibold">
-            {selected.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
-          </h2>
-          {selectedItems.length ? (
-            <div className="space-y-2">
-              {selectedItems.map((it) => (
-                <DayItemRow key={it.id} it={it} onDeleteEvent={onDeleteEvent} onEditEvent={openEditEvent} deleting={deleting && deletingId === it.id} />
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-ink-muted">Nothing scheduled.</p>
-          )}
-        </div>
+      {form && (
+        <EventFormModal onClose={() => setForm(null)} subjects={subjects} defaultStart={selected} event={form.event} />
       )}
+    </>
+  );
+}
 
-      {eventOpen && (
-        <EventFormModal
-          key={editingEvent?.id ?? "new"}
-          open
-          onClose={() => {
-            setEventOpen(false);
-            setEditingId(null);
-          }}
-          subjects={subjects}
-          defaultStart={selected}
-          event={editingEvent ?? undefined}
-        />
-      )}
+function DayCell({
+  date,
+  items = [],
+  isToday,
+  isSelected,
+  onSelect,
+  onOpen,
+}: {
+  date: Date;
+  items?: Item[];
+  isToday: boolean;
+  isSelected: boolean;
+  onSelect: () => void;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      onDoubleClick={onOpen}
+      aria-pressed={isSelected}
+      aria-label={`${date.toDateString()}${items.length ? `, ${items.length} scheduled` : ""}`}
+      className="group flex min-h-[54px] min-w-0 flex-col items-center gap-1 rounded-2xl py-1 sm:min-h-[76px]"
+    >
+      <span
+        className={cn(
+          "press flex size-9 items-center justify-center rounded-full text-[16px] tabular-nums",
+          isSelected
+            ? "bg-[#00703C] font-semibold text-white"
+            : isToday
+              ? "bg-brand/[0.13] font-bold text-tint"
+              : "group-hover:bg-ink/[0.06]",
+        )}
+      >
+        {date.getDate()}
+      </span>
+      {/* Phones show dots; there is room for titles from tablets up. */}
+      <span className="flex h-1.5 gap-[3px] sm:hidden">
+        {items.slice(0, 3).map((it) => (
+          <span key={it.id} className="size-1.5 rounded-full" style={{ backgroundColor: it.color }} />
+        ))}
+      </span>
+      <span className="hidden w-full flex-col gap-0.5 px-1 sm:flex">
+        {items.slice(0, 2).map((it) => (
+          <span key={it.id} className="truncate rounded-md px-1.5 text-left text-[11px] font-medium leading-[17px]" style={{ backgroundColor: `${it.color}30` }}>
+            {it.title}
+          </span>
+        ))}
+        {items.length > 2 && <span className="text-[11px] text-muted">+{items.length - 2} more</span>}
+      </span>
+    </button>
+  );
+}
+
+function ItemRow({ item, deleting, onEdit, onDelete }: { item: Item; deleting: boolean; onEdit: () => void; onDelete: () => void }) {
+  const body = (
+    <>
+      <span className="h-9 w-1 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[16px] font-medium">{item.title}</span>
+        <span className="block text-[13px] text-muted" suppressHydrationWarning>
+          {formatDeadline(item.date)}
+        </span>
+      </span>
+    </>
+  );
+  if (item.href) {
+    return (
+      <Link href={item.href} className="press-row flex min-h-[64px] items-center gap-3 px-4 py-2.5">
+        {body}
+        <Icon name="right" className="size-4 text-muted" />
+      </Link>
+    );
+  }
+  return (
+    <div className="flex min-h-[64px] items-center gap-3 px-4 py-2.5">
+      {body}
+      <RowButton icon="pencil" label="Edit event" disabled={deleting} onClick={onEdit} />
+      <RowButton icon="trash" tone="danger" label="Delete event" busy={deleting} disabled={deleting} onClick={onDelete} />
     </div>
   );
 }
