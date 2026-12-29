@@ -1,5 +1,5 @@
 /**
- * Limits failed sign-ins. Kept in memory because CampusOS runs as a single
+ * Limits failed sign-ins and AI questions. Kept in memory because CampusOS runs as a single
  * process on one machine; counts reset when the app restarts.
  */
 const MINUTE = 60 * 1000;
@@ -15,6 +15,8 @@ const LIMITS = {
   // address and for the whole site (many addresses guessing together).
   codeIp: { max: 15, windowMs: 6 * HOUR },
   codeSite: { max: 200, windowMs: 24 * HOUR },
+  // AI questions per person, so one classmate can't use up the free plan.
+  ask: { max: 15, windowMs: 24 * HOUR },
 } as const;
 
 export type AttemptKey = { limit: keyof typeof LIMITS; id: string };

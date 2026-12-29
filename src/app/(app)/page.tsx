@@ -87,6 +87,11 @@ export default async function DashboardPage() {
         </div>
       }
     >
+      <Link href="/ask" className="glass press flex items-center gap-3 px-4 py-3 lg:hidden">
+        <Icon name="sparkle" className="size-6 text-tint" />
+        <span className="flex-1 text-[16px] text-muted">When is my next exam?</span>
+        <Icon name="right" className="size-4 text-muted" />
+      </Link>
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr] lg:gap-6">
         <div className="glass flex items-center gap-5 p-5">
           <ProgressRing value={tasks.length ? (done / tasks.length) * 100 : 0} label="Tasks completed" />

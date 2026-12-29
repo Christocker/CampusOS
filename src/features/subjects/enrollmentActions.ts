@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { sendEnrollmentEmail } from "@/lib/email";
+import { wantsEmail } from "@/features/notifications/notify";
 
 export async function enrollSubjectAction(subjectId: string): Promise<void> {
   const user = await requireUser();
@@ -29,7 +30,7 @@ export async function enrollSubjectAction(subjectId: string): Promise<void> {
 
   if (isNew) {
     const isOwner = subject.userId === user.id;
-    if (!isOwner && user.email) {
+    if (!isOwner && (await wantsEmail(user.id))) {
       await sendEnrollmentEmail({
         to: user.email,
         userName: user.name ?? "Student",
@@ -63,7 +64,7 @@ export async function unenrollSubjectAction(subjectId: string): Promise<void> {
     const isOwner = subject.userId === user.id;
     // Skip self-emails: the owner doesn't need a notification about their own
     // enrolment change.
-    if (!isOwner && user.email) {
+    if (!isOwner && (await wantsEmail(user.id))) {
       await sendEnrollmentEmail({
         to: user.email,
         userName: user.name ?? "Student",

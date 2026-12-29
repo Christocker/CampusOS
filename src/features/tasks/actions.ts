@@ -6,7 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { userCanUseSubject } from "@/lib/enrollment";
 import { parseWallClock, makeDateOnly } from "@/lib/datetime";
-import { sendEmail, escapeHtml } from "@/lib/email";
+import { firstTimeLately, notifyTask } from "@/features/notifications/notify";
+import { formatDay } from "@/lib/utils";
 import { taskSchema, type ActionState } from "@/features/shared/validations";
 
 /** A deadline with no time is stored as a date-only value (no time shown). */
@@ -21,11 +22,6 @@ function parseDeadline(
   return parseWallClock(dateStr, timeStr, tzOffsetRaw, "end-of-day");
 }
 
-/** Keep user text from breaking email headers. */
-function singleLine(value: string): string {
-  return value.replace(/[\r\n]+/g, " ").slice(0, 200);
-}
-
 function validationError(
   parsed: { error: { flatten: () => { fieldErrors: Record<string, string[] | undefined>; formErrors: string[] } } },
 ): ActionState {
@@ -38,49 +34,6 @@ function validationError(
     flat.formErrors[0] ??
     "Please check the form.";
   return { error: first, fieldErrors: flat.fieldErrors };
-}
-
-async function getEmailRecipients(subjectId: string, excludeUserId?: string) {
-  if (!subjectId) return [];
-  const enrollments = await prisma.userEnrollment.findMany({
-    where: { subjectId },
-    include: { user: { select: { id: true, name: true, email: true } } },
-  });
-  return enrollments
-    .filter((e) => e.user.id !== excludeUserId && e.user.email)
-    .map((e) => ({ email: e.user.email!, name: e.user.name ?? "there" }));
-}
-
-async function notifyRecipients(
-  recipients: { email: string; name: string }[],
-  taskTitle: string,
-  subjectName: string,
-  event: string,
-  extraHtml?: string,
-) {
-  const safeTitle = escapeHtml(taskTitle);
-  const safeSubject = escapeHtml(subjectName);
-  const safeEvent = escapeHtml(event);
-  for (const r of recipients) {
-    await sendEmail({
-      to: r.email,
-      subject: `CampusOS: ${singleLine(event)} — ${singleLine(taskTitle)}`,
-      html: `
-        <div style="font-family: -apple-system, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
-          <h2 style="color: #1C1C1E;">${safeEvent}</h2>
-          <p style="color: #8E8E93; font-size: 15px;">
-            Hi ${escapeHtml(r.name)}, <strong>${safeTitle}</strong> in <strong>${safeSubject}</strong> was updated.
-          </p>
-          ${extraHtml ? `<div style="background: #F8F8FA; border-radius: 8px; padding: 16px; margin: 16px 0;">
-            <p style="margin: 0; font-size: 14px; color: #8E8E93;">${extraHtml}</p>
-          </div>` : ""}
-          <p style="color: #8E8E93; font-size: 13px; margin-top: 24px;">
-            This is an automated message from CampusOS.
-          </p>
-        </div>
-      `,
-    });
-  }
 }
 
 function revalidateTaskSurfaces(taskId: string, ...subjectIds: (string | null | undefined)[]) {
@@ -140,18 +93,15 @@ export async function createTaskAction(
     },
   });
 
-  const deadlineStr = deadline
-    ? ` Due: ${escapeHtml(deadline.toLocaleDateString())}`
-    : "";
-  after(async () => {
-    await notifyRecipients(
-      await getEmailRecipients(subjectId, user.id),
-      title,
-      subject.name,
-      "New task assigned",
-      `Priority: ${escapeHtml(priority)}${deadlineStr}${description ? `<br/>${escapeHtml(description)}` : ""}`,
-    );
-  });
+  after(() =>
+    notifyTask({
+      kind: "notifyNewTasks",
+      task,
+      actorId: user.id,
+      headline: `${user.name ?? "A classmate"} added a task`,
+      details: deadline ? [`Due ${formatDay(deadline)}`] : [],
+    }),
+  );
 
   revalidateTaskSurfaces(task.id, subjectId);
   return { ok: true };
@@ -200,17 +150,17 @@ export async function updateTaskAction(
   );
 
   const changes: string[] = [];
-  if (title !== existing.title) changes.push(`Title changed to "${escapeHtml(title)}"`);
+  if (title !== existing.title) changes.push(`Title changed to "${title}"`);
   if (description !== (existing.description ?? "")) changes.push("Description updated");
-  if (priority !== existing.priority) changes.push(`Priority changed to ${escapeHtml(priority)}`);
+  if (priority !== existing.priority) changes.push(`Priority changed to ${priority}`);
   if (status !== existing.status) {
-    changes.push(`Status changed to ${escapeHtml(status.replace(/_/g, " ").toLowerCase())}`);
+    changes.push(`Status changed to ${status.replace(/_/g, " ").toLowerCase()}`);
   }
   if (newDeadline?.getTime() !== existing.deadline?.getTime()) {
-    changes.push(`Deadline changed to ${newDeadline ? escapeHtml(newDeadline.toLocaleDateString()) : "none"}`);
+    changes.push(`Deadline changed to ${newDeadline ? formatDay(newDeadline) : "none"}`);
   }
 
-  await prisma.task.update({
+  const task = await prisma.task.update({
     where: { id },
     data: {
       title,
@@ -232,16 +182,15 @@ export async function updateTaskAction(
   });
 
   if (changes.length > 0) {
-    after(async () => {
-      const subject = await prisma.subject.findUnique({ where: { id: subjectId } });
-      await notifyRecipients(
-        await getEmailRecipients(subjectId, user.id),
-        title,
-        subject?.name ?? "a subject",
-        "Task updated",
-        changes.join("<br/>"),
-      );
-    });
+    after(() =>
+      notifyTask({
+        kind: "notifyChanges",
+        task,
+        actorId: user.id,
+        headline: `${user.name ?? "A classmate"} changed a task`,
+        details: changes,
+      }),
+    );
   }
 
   revalidateTaskSurfaces(id, existing.subjectId, subjectId);
@@ -302,18 +251,15 @@ export async function toggleTaskCompleteAction(id: string): Promise<ActionState>
     return previous;
   });
 
-  const subjectId = existing.subjectId;
-  if (subjectId) {
-    after(async () => {
-      const subject = await prisma.subject.findUnique({ where: { id: subjectId } });
-      await notifyRecipients(
-        await getEmailRecipients(subjectId, user.id),
-        existing.title,
-        subject?.name ?? "a subject",
-        wasCompleted ? "Task reopened" : "Task completed",
-        `Marked as ${wasCompleted ? "incomplete" : "completed"} by ${escapeHtml(user.name ?? "a classmate")}.`,
-      );
-    });
+  if (!wasCompleted && firstTimeLately(`${id}:${user.id}`)) {
+    after(() =>
+      notifyTask({
+        kind: "notifyCompleted",
+        task: existing,
+        actorId: user.id,
+        headline: `${user.name ?? "A classmate"} finished a task`,
+      }),
+    );
   }
 
   revalidateTaskSurfaces(id, existing.subjectId);
@@ -333,19 +279,15 @@ export async function deleteTaskAction(id: string): Promise<ActionState> {
 
   await prisma.task.delete({ where: { id } });
 
-  const subjectId = existing.subjectId;
-  if (subjectId) {
-    after(async () => {
-      const subject = await prisma.subject.findUnique({ where: { id: subjectId } });
-      await notifyRecipients(
-        await getEmailRecipients(subjectId, user.id),
-        existing.title,
-        subject?.name ?? "a subject",
-        "Task deleted",
-        `Deleted by ${escapeHtml(user.name ?? "a classmate")}.`,
-      );
-    });
-  }
+  after(() =>
+    notifyTask({
+      kind: "notifyChanges",
+      task: existing,
+      actorId: user.id,
+      headline: `${user.name ?? "A classmate"} deleted a task`,
+      url: "/tasks",
+    }),
+  );
 
   revalidateTaskSurfaces(id, existing.subjectId);
   return { ok: true };

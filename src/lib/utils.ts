@@ -71,6 +71,16 @@ export function formatDeadline(date: Date | string | null | undefined): string {
   return `${dateStr}${time}`;
 }
 
+/** A deadline as one fixed day, for messages sent from the server. */
+export function formatDay(date: Date): string {
+  return date.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: isDateOnly(date) ? "UTC" : undefined,
+  });
+}
+
 /** Short date label e.g. "Mar 14". */
 export function formatShortDate(date: Date | string): string {
   const d = toDate(date);

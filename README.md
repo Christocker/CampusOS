@@ -13,6 +13,8 @@ A free, self-hosted **student operating system** for managing academic life — 
 - **Subjects** — color-coded courses with professor, semester, and description.
 - **Tasks** — full CRUD with priority, status, deadlines, and one-tap completion.
 - **Calendar** — month / week / day views combining tasks and events.
+- **Notifications** — phone and laptop pop-ups plus email, with a switch for each on the Profile page. Run `npm run push-keys` once to enable pop-ups.
+- **Ask** — instant answers for "next exam", "due this week" and "overdue". Set `AI_API_KEY` in `.env` to also answer typed questions.
 - **Groups** — create/join groups, invite by email, share tasks, and comment.
 - **Design system** — iOS-style glass in La Salle green, light/dark mode, CSS-only animations, floating tab bar on phones and sidebar on desktops.
 - **PWA-ready** — installable via `manifest.webmanifest`.

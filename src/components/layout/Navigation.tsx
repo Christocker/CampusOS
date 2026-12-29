@@ -21,6 +21,7 @@ const TABS: Item[] = [
 ];
 const SIDEBAR: Item[] = [
   { href: "/", label: "Home", icon: "home" },
+  { href: "/ask", label: "Ask", icon: "sparkle" },
   { href: "/tasks", label: "Tasks", icon: "tasks" },
   { href: "/subjects", label: "Subjects", icon: "book" },
   { href: "/calendar", label: "Calendar", icon: "calendar" },

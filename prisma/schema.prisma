@@ -64,6 +64,27 @@ model User {
   codeAccounts InviteCode[]  @relation("CodeUser")
   enrollments UserEnrollment[]
   completions TaskCompletion[]
+
+  // Notification switches on the Profile page.
+  notifyEmail     Boolean @default(true)
+  notifyCompleted Boolean @default(true)
+  notifyNewTasks  Boolean @default(true)
+  notifyChanges   Boolean @default(true)
+  pushDevices     PushSubscription[]
+}
+
+/// A browser or phone that has pop-up notifications turned on.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Subject {

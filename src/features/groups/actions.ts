@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
@@ -11,6 +12,8 @@ import {
   commentSchema,
   taskSchema,
 } from "@/features/shared/validations";
+import { notifyTask } from "@/features/notifications/notify";
+import { formatDay } from "@/lib/utils";
 import type { ActionState } from "@/features/shared/validations";
 
 export async function createGroupAction(
@@ -241,7 +244,7 @@ export async function createGroupTaskAction(
       ? makeDateOnly(rawDeadline)
       : parseLocalIso(rawDeadline, formData.get("tzOffset"), "end-of-day");
 
-  await prisma.task.create({
+  const task = await prisma.task.create({
     data: {
       title,
       description: description || null,
@@ -253,6 +256,15 @@ export async function createGroupTaskAction(
       groupId,
     },
   });
+  after(() =>
+    notifyTask({
+      kind: "notifyNewTasks",
+      task,
+      actorId: user.id,
+      headline: `${user.name ?? "A classmate"} added a task`,
+      details: deadline ? [`Due ${formatDay(deadline)}`] : [],
+    }),
+  );
 
   revalidatePath(`/groups/${groupId}`);
   revalidatePath("/groups");

@@ -4,6 +4,7 @@ import { useFormStatus } from "react-dom";
 import { Icon } from "@/components/ui/Icon";
 import { Button } from "@/components/ui/Button";
 import { logoutAction } from "@/features/auth/actions";
+import { turnOffPush } from "@/lib/pushClient";
 
 function Submit() {
   const { pending } = useFormStatus();
@@ -15,9 +16,16 @@ function Submit() {
   );
 }
 
+/** Stop this device's pop-ups first, so the next person doesn't get them. */
+async function signOut() {
+  const patience = new Promise((resolve) => setTimeout(resolve, 3000));
+  await Promise.race([turnOffPush().catch(() => {}), patience]);
+  await logoutAction();
+}
+
 export function SignOutForm() {
   return (
-    <form action={logoutAction}>
+    <form action={signOut}>
       <Submit />
     </form>
   );

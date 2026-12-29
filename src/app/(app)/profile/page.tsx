@@ -6,6 +6,9 @@ import { initials } from "@/lib/utils";
 import { SessionExpired } from "@/components/auth/SessionExpired";
 import { Screen, SectionTitle } from "@/components/layout/Screen";
 import { EmailForm } from "@/components/profile/EmailForm";
+import { NotificationSettings } from "@/components/profile/NotificationSettings";
+import { hasRealEmail } from "@/features/notifications/notify";
+import { pushPublicKey } from "@/lib/push";
 import { SignOutForm } from "@/components/profile/SignOutForm";
 import { GlassIcon, Icon, type IconName, type Tone } from "@/components/ui/Icon";
 import { ThemePicker } from "@/components/ui/ThemeToggle";
@@ -15,11 +18,22 @@ export default async function ProfilePage() {
   if (!user) return <SessionExpired />;
 
   // Personal stats, scoped to this user.
-  const [enrolledIds, myTasks, myDone] = await Promise.all([
+  const [enrolledIds, myTasks, myDone, notifications] = await Promise.all([
     getEnrolledSubjectIds(user.id),
     prisma.task.count({ where: { userId: user.id } }),
     prisma.taskCompletion.count({ where: { userId: user.id, completed: true } }),
+    prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: {
+        notifyEmail: true,
+        notifyCompleted: true,
+        notifyNewTasks: true,
+        notifyChanges: true,
+        pushDevices: { select: { endpoint: true } },
+      },
+    }),
   ]);
+  const { pushDevices, ...settings } = notifications;
 
   const stats: { label: string; value: number; icon: IconName; tone: Tone }[] = [
     { label: "Subjects enrolled", value: enrolledIds.length, icon: "book", tone: "blue" },
@@ -60,6 +74,14 @@ export default async function ProfilePage() {
         <SectionTitle>Appearance</SectionTitle>
         <ThemePicker />
       </section>
+
+      <NotificationSettings
+        key={user.email}
+        initial={settings}
+        devices={pushDevices.map((d) => d.endpoint)}
+        publicKey={pushPublicKey()}
+        realEmail={hasRealEmail(user.email)}
+      />
 
       <EmailForm currentEmail={user.email ?? ""} />
       <SignOutForm />
