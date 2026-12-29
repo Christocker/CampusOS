@@ -1,30 +1,19 @@
 "use server";
 
-import { randomInt, randomBytes } from "crypto";
+import { randomBytes } from "crypto";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
+import { CODE_ATTEMPTS, generateCode } from "@/lib/accessCode";
 import type { ActionState } from "@/features/shared/validations";
-
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 chars, no I/O/0/1
-const CODE_LENGTH = 10;
 
 const labelSchema = z
   .string()
   .trim()
   .min(1, "Label is required (e.g. the student's name).")
   .max(60, "Label must be 60 characters or fewer.");
-
-/** Unbiased code generation using crypto.randomInt. */
-function generateCode(): string {
-  let out = "";
-  for (let i = 0; i < CODE_LENGTH; i++) {
-    out += CODE_ALPHABET[randomInt(0, CODE_ALPHABET.length)];
-  }
-  return out;
-}
 
 /** Keep the local-part to characters that are safe inside an email address. */
 function sanitizeEmailLocalPart(label: string): string {
@@ -50,15 +39,16 @@ export async function createInviteCodeAction(
   if (!parsedLabel.success) {
     return { error: parsedLabel.error.flatten().formErrors[0] };
   }
-  const label = parsedLabel.data;
+  // Names are stored in capitals, like the rest of the app's text.
+  const label = parsedLabel.data.toUpperCase();
 
   const parsedRole = z.enum(["STUDENT", "ADMIN"]).safeParse(formData.get("role"));
   const role = parsedRole.success ? parsedRole.data : "STUDENT";
 
   try {
-    // Create user + code atomically; retry on (very rare) code collision.
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const code = generateCode();
+    // Create user + code atomically; retry when the code is taken.
+    for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt++) {
+      const code = generateCode(role);
       // Fresh collision-safe email suffix per attempt (timestamp + random hex).
       const email = `${sanitizeEmailLocalPart(label)}.${Date.now().toString(36)}.${randomBytes(3).toString("hex")}@campusos.local`;
       try {
@@ -115,11 +105,18 @@ export async function regenerateInviteCodeAction(
   if (admin.role !== "ADMIN") return { error: "Only an admin can do that." };
   if (typeof id !== "string" || !id) return { error: "Invalid code." };
 
-  for (let attempt = 0; attempt < 5; attempt++) {
+  const current = await prisma.inviteCode.findUnique({
+    where: { id },
+    select: { role: true, user: { select: { role: true } } },
+  });
+  if (!current) return { error: "Code not found." };
+  const role = current.user?.role ?? current.role;
+
+  for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt++) {
     try {
       await prisma.inviteCode.update({
         where: { id },
-        data: { code: generateCode() },
+        data: { code: generateCode(role) },
       });
       revalidatePath("/admin");
       return { ok: true };

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/session";
+import { generateCode } from "@/lib/accessCode";
 import type { ActionState } from "@/features/shared/validations";
 
 async function getAdmin(): Promise<
@@ -79,7 +80,15 @@ export async function changeUserRoleAction(
     }
   }
 
-  await prisma.user.update({ where: { id }, data: { role } });
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id }, data: { role } });
+    if (role !== "ADMIN") return;
+    // A 4-number code is too easy to guess for an admin: swap in a long one.
+    const codes = await tx.inviteCode.findMany({ where: { userId: id }, select: { id: true } });
+    for (const c of codes) {
+      await tx.inviteCode.update({ where: { id: c.id }, data: { code: generateCode("ADMIN"), role } });
+    }
+  });
   revalidatePath("/admin");
   return { ok: true };
 }
@@ -102,7 +111,7 @@ export async function updateInviteCodeLabelAction(
   const res = await getAdmin();
   if ("error" in res) return { error: res.error };
   if (typeof id !== "string" || !id) return { error: "Invalid code." };
-  const safeLabel = String(label ?? "").trim().slice(0, 60);
+  const safeLabel = String(label ?? "").trim().slice(0, 60).toUpperCase();
   const existing = await prisma.inviteCode.findUnique({ where: { id } });
   if (!existing) return { error: "Code not found." };
   await prisma.inviteCode.update({

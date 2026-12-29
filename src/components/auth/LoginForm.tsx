@@ -39,8 +39,8 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
         ) : (
           <div>
             <Label htmlFor="code">Access code</Label>
-            <Input id="code" name="code" placeholder="e.g. A1B2C3D4E5" autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={32} required />
-            <p className="mt-2 px-1 text-[14px] text-muted">Get this code from your admin.</p>
+            <Input id="code" name="code" placeholder="e.g. 4827" inputMode="numeric" autoComplete="off" spellCheck={false} maxLength={32} required />
+            <p className="mt-2 px-1 text-[14px] text-muted">The 4 numbers your admin gave you.</p>
           </div>
         )}
         <FormError>{isAdmin ? admin.error : code.error}</FormError>

@@ -33,14 +33,23 @@ async function hasValidSession(request: NextRequest): Promise<boolean> {
   return false;
 }
 
+/**
+ * The login page on the address the visitor used. Behind Tailscale the app
+ * itself only sees "localhost", so prefer the proxy's forwarded headers.
+ */
+function loginUrl(request: NextRequest): URL {
+  const first = (name: string) => request.headers.get(name)?.split(",")[0]?.trim();
+  const host = first("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.host;
+  const proto = first("x-forwarded-proto") === "https" ? "https" : "http";
+  return new URL("/login", `${proto}://${host}`);
+}
+
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   // /signout: delete ALL cookies and redirect to /login
   if (path === "/signout") {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    const response = NextResponse.redirect(url);
+    const response = NextResponse.redirect(loginUrl(request));
     for (const cookie of request.cookies.getAll()) {
       response.cookies.delete(cookie.name);
     }
@@ -54,9 +63,7 @@ export async function middleware(request: NextRequest) {
 
   // Verify the session JWT — if missing or invalid, redirect to /login
   if (!(await hasValidSession(request))) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    return NextResponse.redirect(url);
+    return NextResponse.redirect(loginUrl(request));
   }
 
   return NextResponse.next();

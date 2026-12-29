@@ -47,7 +47,7 @@ async function main() {
     );
     if (reply.trim().toLowerCase() !== "y") return console.log("Nothing changed.");
   } else {
-    name = (await ask("Your name: ")).trim() || "Admin";
+    name = (await ask("Your name: ")).trim().toUpperCase() || "ADMIN";
   }
 
   const password = await ask("Password (hidden, at least 10 characters): ", true);

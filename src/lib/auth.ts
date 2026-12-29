@@ -5,7 +5,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { authConfig } from "@/lib/auth.config";
-import { clientIp, releaseAttempt, reserveAttempt } from "@/lib/loginLimit";
+import { clientIp, releaseAttempt, reserveAttempt, type AttemptKey } from "@/lib/loginLimit";
 
 /** Thrown when an address or account has too many recent failed sign-ins. */
 class TooManyAttemptsError extends CredentialsSignin {
@@ -36,9 +36,14 @@ async function timingSafeDummyCompare(password: string): Promise<void> {
 
 type RawCredentials = Partial<Record<string, unknown>>;
 
+/** Decides both how to check a sign-in and which limits apply to it. */
+function isCodeLogin(raw: RawCredentials): raw is RawCredentials & { code: string } {
+  return typeof raw.code === "string" && raw.code !== "";
+}
+
 async function verifyCredentials(raw: RawCredentials) {
   // Code-based login: find user associated with this code
-  if (raw.code && typeof raw.code === "string") {
+  if (isCodeLogin(raw)) {
     const parsedCode = codeSchema.safeParse(raw.code);
     if (!parsedCode.success) return null;
     const code = parsedCode.data.toUpperCase();
@@ -144,9 +149,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         // Direct POSTs to /api/auth/callback/credentials also land here, so
         // the limit can't be bypassed by skipping the login form.
-        const keys = [`ip:${clientIp(request.headers)}`];
+        const ip = clientIp(request.headers);
+        const keys: AttemptKey[] = isCodeLogin(raw)
+          ? [{ limit: "codeIp", id: ip }, { limit: "codeSite", id: "all" }]
+          : [{ limit: "ip", id: ip }];
         if (typeof raw.email === "string") {
-          keys.push(`email:${raw.email.toLowerCase().slice(0, 254)}`);
+          keys.push({ limit: "email", id: raw.email.toLowerCase().slice(0, 254) });
         }
         if (!reserveAttempt(keys)) throw new TooManyAttemptsError();
 

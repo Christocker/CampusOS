@@ -40,7 +40,10 @@ function Row({
     const next = u.role === "ADMIN" ? "STUDENT" : "ADMIN";
     const ok = await confirmAlert({
       title: `Make ${u.name} ${next === "ADMIN" ? "an admin" : "a student"}?`,
-      message: `They ${next === "ADMIN" ? "will get" : "will lose"} admin access.`,
+      message:
+        next === "ADMIN"
+          ? "They will get admin access and a new, longer access code."
+          : "They will lose admin access.",
       confirm: "Change role",
     });
     if (ok) run("role", () => changeUserRoleAction(u.id, next));

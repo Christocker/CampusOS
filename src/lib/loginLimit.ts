@@ -2,10 +2,22 @@
  * Limits failed sign-ins. Kept in memory because CampusOS runs as a single
  * process on one machine; counts reset when the app restarts.
  */
-const MAX_FAILURES = 20;
-const WINDOW_MS = 15 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
 const MAX_KEYS = 10_000;
 
+const LIMITS = {
+  // Passwords. An account gets more tries than an address, so a stranger who
+  // knows an email cannot easily lock its owner out.
+  ip: { max: 20, windowMs: 15 * MINUTE },
+  email: { max: 100, windowMs: 15 * MINUTE },
+  // Access codes are only 4 numbers, so guessing must be very slow, both per
+  // address and for the whole site (many addresses guessing together).
+  codeIp: { max: 15, windowMs: 6 * HOUR },
+  codeSite: { max: 200, windowMs: 24 * HOUR },
+} as const;
+
+export type AttemptKey = { limit: keyof typeof LIMITS; id: string };
 type Entry = { count: number; resetAt: number };
 
 // Next.js can load this module more than once (pages and API routes), so the
@@ -13,20 +25,21 @@ type Entry = { count: number; resetAt: number };
 const store = globalThis as unknown as { loginAttempts?: Map<string, Entry> };
 const attempts = (store.loginAttempts ??= new Map<string, Entry>());
 
-/** The address to count against. Cloudflare sets its header on tunnel traffic. */
+const keyOf = (k: AttemptKey) => `${k.limit}:${k.id}`;
+
+/**
+ * The address to count against. Tailscale overwrites X-Forwarded-For with the
+ * real visitor, so only trust that; other headers can be faked by the visitor.
+ */
 export function clientIp(headers: Headers): string {
-  return (
-    headers.get("cf-connecting-ip")?.trim() ||
-    headers.get("x-forwarded-for")?.split(",").pop()?.trim() ||
-    "unknown"
-  );
+  return headers.get("x-forwarded-for")?.split(",").pop()?.trim() || "unknown";
 }
 
 /**
  * Counts an attempt before credentials are checked, so parallel guesses can't
- * slip past. Returns false when any key is already at the limit.
+ * slip past. Returns false when any key is already at its limit.
  */
-export function reserveAttempt(keys: string[]): boolean {
+export function reserveAttempt(keys: AttemptKey[]): boolean {
   const now = Date.now();
   if (attempts.size > MAX_KEYS) {
     for (const [key, entry] of attempts) {
@@ -34,26 +47,26 @@ export function reserveAttempt(keys: string[]): boolean {
     }
   }
 
-  const live = (key: string) => {
-    const entry = attempts.get(key);
+  const live = (k: AttemptKey) => {
+    const entry = attempts.get(keyOf(k));
     return entry && entry.resetAt > now ? entry : undefined;
   };
-  if (keys.some((key) => (live(key)?.count ?? 0) >= MAX_FAILURES)) return false;
+  if (keys.some((k) => (live(k)?.count ?? 0) >= LIMITS[k.limit].max)) return false;
 
-  for (const key of keys) {
-    const entry = live(key);
+  for (const k of keys) {
+    const entry = live(k);
     if (entry) entry.count++;
-    else attempts.set(key, { count: 1, resetAt: now + WINDOW_MS });
+    else attempts.set(keyOf(k), { count: 1, resetAt: now + LIMITS[k.limit].windowMs });
   }
   return true;
 }
 
 /** Gives the attempt back after a successful sign-in; only failures count. */
-export function releaseAttempt(keys: string[]): void {
-  for (const key of keys) {
-    const entry = attempts.get(key);
+export function releaseAttempt(keys: AttemptKey[]): void {
+  for (const k of keys) {
+    const entry = attempts.get(keyOf(k));
     if (!entry) continue;
-    if (entry.count <= 1) attempts.delete(key);
+    if (entry.count <= 1) attempts.delete(keyOf(k));
     else entry.count--;
   }
 }

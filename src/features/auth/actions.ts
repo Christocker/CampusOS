@@ -7,9 +7,9 @@ import { AuthError, CredentialsSignin } from "next-auth";
 
 export type { ActionState };
 
-function signInError(err: AuthError, fallback: string): string {
+function signInError(err: AuthError, fallback: string, wait: string): string {
   return err instanceof CredentialsSignin && err.code === "rate_limited"
-    ? "Too many failed attempts. Try again in 15 minutes."
+    ? `Too many failed attempts. Try again ${wait}.`
     : fallback;
 }
 
@@ -48,7 +48,7 @@ export async function loginAction(
     });
   } catch (err) {
     if (err instanceof AuthError) {
-      return { error: signInError(err, "Invalid email or password.") };
+      return { error: signInError(err, "Invalid email or password.", "in 15 minutes") };
     }
     throw err;
   }
@@ -76,7 +76,7 @@ export async function loginWithCodeAction(
     });
   } catch (err) {
     if (err instanceof AuthError) {
-      return { error: signInError(err, "Invalid or expired code.") };
+      return { error: signInError(err, "Invalid or expired code.", "later, or ask your admin") };
     }
     throw err;
   }
