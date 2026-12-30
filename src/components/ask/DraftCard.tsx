@@ -83,7 +83,7 @@ export function DraftCard({
           <p className="text-[13px] leading-snug text-muted">{who}</p>
         </div>
       </div>
-      {draft.warning && isSubject && <p className="rounded-2xl bg-warning/10 px-4 py-3 text-[15px] text-warning">{draft.warning}</p>}
+      {draft.warning && isSubject === (draft.kind === "subject") && <p className="rounded-2xl bg-warning/10 px-4 py-3 text-[15px] text-warning">{draft.warning}</p>}
 
       <div>
         <Label htmlFor={`${id}-title`}>{isSubject ? "Name" : "Title"}</Label>

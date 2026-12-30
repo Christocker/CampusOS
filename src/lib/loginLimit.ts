@@ -17,6 +17,8 @@ const LIMITS = {
   codeSite: { max: 200, windowMs: 24 * HOUR },
   // AI questions per person, so one classmate can't use up the free plan.
   ask: { max: 15, windowMs: 24 * HOUR },
+  // Photos use much more of the free plan. They also count as a question.
+  askPhoto: { max: 5, windowMs: 24 * HOUR },
 } as const;
 
 export type AttemptKey = { limit: keyof typeof LIMITS; id: string };
