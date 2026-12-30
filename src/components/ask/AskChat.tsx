@@ -45,7 +45,8 @@ export function AskChat({
   const [photo, setPhoto] = useState<string>();
   const [photoError, setPhotoError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const picker = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const gallery = useRef<HTMLInputElement>(null);
   const last = useRef<HTMLDivElement>(null);
   const nextId = useRef(0);
 
@@ -131,7 +132,7 @@ export function AskChat({
             <GlassIcon name="sparkle" tone="purple" className="size-11" />
             <p className="min-w-0 flex-1 text-[16px] leading-snug">
               {aiEnabled
-                ? "Ask me about your schedule, like “When is my next exam?” Or tell me what to add, like “I have a Math exam tomorrow at 2 PM” or “Create a subject called Physics”." + (photosEnabled ? " You can also send a photo of a whiteboard, syllabus or class chat." : "")
+                ? "Ask me about your schedule, like “When is my next exam?” Or tell me what to add, like “I have a Math exam tomorrow at 2 PM” or “Create a subject called Physics”." + (photosEnabled ? " Tap the camera to take a photo of a whiteboard or syllabus." : "")
                 : "Tap a question and I'll check your tasks and calendar."}
             </p>
           </div>
@@ -178,6 +179,18 @@ export function AskChat({
 
       <div className="composer chrome z-20 -mx-2 space-y-2.5 rounded-[30px] p-2.5">
         <div className="composer-quick no-scrollbar -mx-2.5 flex gap-2 overflow-x-auto px-2.5">
+          {/* Laptops have no gallery: there, the camera button opens a file window. */}
+          {aiEnabled && photosEnabled && (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="hidden shrink-0 [@media(pointer:coarse)]:inline-flex"
+              disabled={busy}
+              onClick={() => gallery.current?.click()}
+            >
+              <Icon name="image" className="size-[18px]" /> Gallery
+            </Button>
+          )}
           {QUICK.map((q) => (
             <Button key={q.id} variant="secondary" size="sm" className="shrink-0" disabled={busy} onClick={() => send(q.label, { quick: q.id })}>
               {q.label}
@@ -201,13 +214,15 @@ export function AskChat({
             <form onSubmit={submit} className="flex gap-2.5">
               {photosEnabled && (
                 <>
-                  <input ref={picker} type="file" accept="image/*" onChange={pickPhoto} className="hidden" aria-label="Choose a photo" />
+                  {/* "capture" opens the phone's camera straight away; computers ignore it. */}
+                  <input ref={camera} type="file" accept="image/*" capture="environment" onChange={pickPhoto} className="hidden" aria-label="Take a photo" />
+                  <input ref={gallery} type="file" accept="image/*" onChange={pickPhoto} className="hidden" aria-label="Choose from gallery" />
                   <button
                     type="button"
-                    aria-label="Add a photo"
-                    title="Add a photo"
+                    aria-label="Take a photo"
+                    title="Take a photo"
                     disabled={busy}
-                    onClick={() => picker.current?.click()}
+                    onClick={() => camera.current?.click()}
                     className={cn(roundClass, "!size-12")}
                   >
                     <Icon name="camera" />
