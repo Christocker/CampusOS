@@ -21,22 +21,23 @@ export function CategorySettings({
   ) => void;
 }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[340px] border-collapse">
+    <div>
+      <table className="w-full border-collapse">
         <thead>
           <tr className="text-[13px] text-muted">
-            <th className="py-2 pl-5 pr-2 text-left font-medium">Category</th>
+            <th className="py-2 pl-4 pr-1 text-left sm:pl-5 font-medium">Category</th>
             <th className="px-1 py-2 text-center font-medium">Weight %</th>
             <th className="px-1 py-2 text-center font-medium">Qty</th>
-            <th className="py-2 pl-1 pr-5 text-center font-medium">% each</th>
+            <th className="py-2 pl-1 pr-3 text-center sm:pr-5 font-medium">% each</th>
           </tr>
         </thead>
         <tbody>
           {categories.map((category) => (
             <tr key={category.id}>
-              <td className="py-1.5 pl-5 pr-2">
-                <span className="block whitespace-nowrap text-[15px] font-medium">
-                  {category.name}
+              <td className="py-1.5 pl-4 pr-1 sm:pl-5">
+                <span className="block text-[15px] font-medium">
+                  {/* Lets long names wrap after a slash on narrow phones. */}
+                  {category.name.replaceAll("/", "/\u200b")}
                 </span>
               </td>
               <td className="px-1 py-1.5 text-center">
@@ -50,7 +51,7 @@ export function CategorySettings({
                       weight: sanitizeDecimal(event.target.value),
                     })
                   }
-                  className="cell h-11 w-[72px]"
+                  className="cell h-11 w-14 max-[359px]:w-12 sm:w-[72px]"
                 />
               </td>
               <td className="px-1 py-1.5 text-center">
@@ -64,10 +65,10 @@ export function CategorySettings({
                       quantity: sanitizeInteger(event.target.value),
                     })
                   }
-                  className="cell h-11 w-[72px]"
+                  className="cell h-11 w-14 max-[359px]:w-12 sm:w-[72px]"
                 />
               </td>
-              <td className="whitespace-nowrap px-1 py-1.5 text-center text-[15px] font-semibold tabular-nums">
+              <td className="whitespace-nowrap py-1.5 pl-1 pr-3 text-center sm:pr-5 text-[15px] font-semibold tabular-nums">
                 {formatPercent(perActivityWeight(category))}
               </td>
             </tr>

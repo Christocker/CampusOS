@@ -115,7 +115,7 @@ export function DraftCard({
         </>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[2fr_3fr] gap-3">
             <div className="min-w-0">
               <Label htmlFor={`${id}-kind`}>Type</Label>
               <Select id={`${id}-kind`} name="kind" value={kind} onChange={(e) => setKind(e.target.value as DraftKind)}>

@@ -14,10 +14,9 @@ import { GlassIcon, Icon, type IconName, type Tone } from "@/components/ui/Icon"
 import { buttonClass, roundClass } from "@/components/ui/Button";
 
 const SHORTCUTS: { href: string; label: string; icon: IconName; tone: Tone }[] = [
-  { href: "/tasks", label: "Tasks", icon: "tasks", tone: "brand" },
+  { href: "/progress", label: "Progress", icon: "chart", tone: "brand" },
   { href: "/groups", label: "Groups", icon: "users", tone: "purple" },
   { href: "/grades", label: "Grades", icon: "calculator", tone: "orange" },
-  { href: "/calendar", label: "Calendar", icon: "calendar", tone: "red" },
 ];
 
 export default async function DashboardPage() {
@@ -89,27 +88,27 @@ export default async function DashboardPage() {
     >
       <Link href="/ask" className="glass press flex items-center gap-3 px-4 py-3 lg:hidden">
         <Icon name="sparkle" className="size-6 text-tint" />
-        <span className="flex-1 text-[16px] text-muted">When is my next exam?</span>
+        <span className="flex-1 text-[16px] text-muted">Ask, or add something</span>
         <Icon name="right" className="size-4 text-muted" />
       </Link>
       <div className="grid gap-4 lg:grid-cols-[1.5fr_1fr] lg:gap-6">
-        <div className="glass flex items-center gap-5 p-5">
+        <div className="glass flex items-center gap-4 p-5 sm:gap-5">
           <ProgressRing value={tasks.length ? (done / tasks.length) * 100 : 0} label="Tasks completed" />
           <div className="min-w-0 flex-1">
             <p className="text-[17px] font-semibold">
               {done} of {tasks.length} tasks done
             </p>
-            <dl className="mt-3 flex justify-between gap-2">
+            <dl className="mt-3 flex justify-between gap-1.5">
               {stats.map((s) => (
                 <div key={s.label} className="flex flex-col-reverse">
-                  <dt className="text-[13px] text-muted">{s.label}</dt>
+                  <dt className="whitespace-nowrap text-[12px] text-muted sm:text-[13px]">{s.label}</dt>
                   <dd className={cn("text-[24px] font-bold leading-tight tabular-nums", s.className)}>{s.value}</dd>
                 </div>
               ))}
             </dl>
           </div>
         </div>
-        <nav aria-label="Shortcuts" className="glass grid grid-cols-4 items-center p-3">
+        <nav aria-label="Shortcuts" className="glass grid grid-cols-3 items-center p-3">
           {SHORTCUTS.map((s) => (
             <Link key={s.href} href={s.href} className="press flex flex-col items-center gap-1.5 py-1.5 text-[13px] font-medium">
               <GlassIcon name={s.icon} tone={s.tone} className="size-[54px]" />

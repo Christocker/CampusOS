@@ -15,9 +15,9 @@ type Item = { href: string; label: string; icon: IconName };
 
 const TABS: Item[] = [
   { href: "/", label: "Home", icon: "home" },
-  { href: "/subjects", label: "Subjects", icon: "book" },
+  { href: "/tasks", label: "Tasks", icon: "tasks" },
   { href: "/calendar", label: "Calendar", icon: "calendar" },
-  { href: "/progress", label: "Progress", icon: "chart" },
+  { href: "/subjects", label: "Subjects", icon: "book" },
 ];
 const SIDEBAR: Item[] = [
   { href: "/", label: "Home", icon: "home" },
@@ -72,7 +72,7 @@ export function Navigation({ subjects, name, isAdmin }: { subjects: SubjectOptio
       {/* Phones and tablets: floating tab bar */}
       <nav
         aria-label="Main"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(14px,env(safe-area-inset-bottom))] lg:hidden"
+        className="tabbar pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(14px,env(safe-area-inset-bottom))] lg:hidden"
       >
         <div className="chrome pointer-events-auto relative flex h-[66px] w-full max-w-[440px] rounded-full p-[5px]">
           <span className="pointer-events-none absolute inset-[5px]">

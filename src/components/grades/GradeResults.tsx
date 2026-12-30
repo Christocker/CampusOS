@@ -69,12 +69,12 @@ export function GradeResults({
         />
       </div>
 
-      <details className="group glass px-4 py-3.5">
-        <summary className="flex cursor-pointer list-none items-center justify-between text-[15px] font-medium [&::-webkit-details-marker]:hidden">
+      <details className="group glass px-4">
+        <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between text-[15px] font-medium [&::-webkit-details-marker]:hidden">
           GPA scale
           <Icon name="down" className="size-4 text-muted transition-transform duration-300 group-open:rotate-180" />
         </summary>
-        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[14px] text-muted sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-4 pb-3.5 gap-y-1.5 text-[14px] text-muted sm:grid-cols-4">
           {GPA_SCALE.map((entry) => (
             <div key={entry.letter} className="flex items-center justify-between gap-2">
               <span>{entry.range}</span>

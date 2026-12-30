@@ -46,13 +46,14 @@ export function AskChat({
   const [photoError, setPhotoError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
-  const end = useRef<HTMLDivElement>(null);
+  const last = useRef<HTMLDivElement>(null);
   const nextId = useRef(0);
 
   const count = messages.length;
   useEffect(() => {
-    if (count) end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [count, busy]);
+    // Start of the newest message, so a long answer or a stack of cards reads from the top.
+    if (count) last.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [count]);
 
   const add = (from: Message["from"], text: string, extra?: Pick<Message, "drafts" | "photo">) => {
     const id = nextId.current++;
@@ -125,7 +126,7 @@ export function AskChat({
   return (
     <>
       <div className="space-y-3" aria-live="polite">
-        {messages.length === 0 && (
+        <div className="space-y-2">
           <div className="glass flex items-start gap-3.5 p-5">
             <GlassIcon name="sparkle" tone="purple" className="size-11" />
             <p className="min-w-0 flex-1 text-[16px] leading-snug">
@@ -134,10 +135,19 @@ export function AskChat({
                 : "Tap a question and I'll check your tasks and calendar."}
             </p>
           </div>
-        )}
+          {aiEnabled && (
+            <p className="px-1 text-[13px] leading-snug text-muted">
+              Your message, subjects and schedule are sent to an outside AI service{photosEnabled && ", and so are your photos. CampusOS doesn’t save photos, but don’t send ones with private information"}. The AI can make
+              mistakes, so double-check important dates.
+            </p>
+          )}
+        </div>
         {messages.map((m) => (
           <Fragment key={m.id}>
-            <div className={cn("rise flex flex-col gap-2", m.from === "me" ? "items-end" : "items-start")}>
+            <div
+              ref={m.id === messages.at(-1)?.id ? last : undefined}
+              className={cn("rise flex scroll-mt-[calc(72px+env(safe-area-inset-top))] flex-col gap-2", m.from === "me" ? "items-end" : "items-start")}
+            >
               {m.photo && (
                 <img src={m.photo} alt="Your photo" className="max-h-60 max-w-[70%] rounded-[22px] object-contain" />
               )}
@@ -166,10 +176,10 @@ export function AskChat({
         )}
       </div>
 
-      <div className="space-y-3">
-        <div className="flex flex-wrap gap-2">
+      <div className="composer chrome z-20 -mx-2 space-y-2.5 rounded-[30px] p-2.5">
+        <div className="composer-quick no-scrollbar -mx-2.5 flex gap-2 overflow-x-auto px-2.5">
           {QUICK.map((q) => (
-            <Button key={q.id} variant="secondary" size="sm" disabled={busy} onClick={() => send(q.label, { quick: q.id })}>
+            <Button key={q.id} variant="secondary" size="sm" className="shrink-0" disabled={busy} onClick={() => send(q.label, { quick: q.id })}>
               {q.label}
             </Button>
           ))}
@@ -208,7 +218,7 @@ export function AskChat({
                 aria-label="Your message"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder={photo ? "Note (optional)" : "Ask or add something"}
+                placeholder={photo ? "Note (optional)" : "Ask or add…"}
                 maxLength={300}
                 autoComplete="off"
                 enterKeyHint="send"
@@ -218,13 +228,8 @@ export function AskChat({
                 <Icon name="send" />
               </Button>
             </form>
-            <p className="px-1 text-[13px] leading-snug text-muted">
-              Your message, subjects and schedule are sent to an outside AI service{photosEnabled && ", and so are your photos. CampusOS doesn’t save photos, but don’t send ones with private information"}. The AI can make
-              mistakes, so double-check important dates.
-            </p>
           </>
         )}
-        <div ref={end} className="scroll-mb-32" />
       </div>
     </>
   );

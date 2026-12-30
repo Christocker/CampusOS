@@ -42,7 +42,7 @@ export default async function ProfilePage() {
   ];
 
   return (
-    <Screen title="Profile">
+    <Screen title="Profile" back="/">
       <div className="glass flex items-center gap-4 p-5">
         <span className="glass-icon size-[72px] !rounded-full text-[26px] font-bold [--hi:#3DC583] [--lo:#00693A]">
           <span className="relative">{initials(user.name ?? "")}</span>

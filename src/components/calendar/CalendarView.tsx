@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Screen, SectionTitle } from "@/components/layout/Screen";
 import { EventFormModal } from "@/components/forms";
 import { Button, RowButton, roundClass } from "@/components/ui/Button";
+import { useSwipe } from "@/hooks/useSwipe";
 import { Icon } from "@/components/ui/Icon";
 import { Segmented } from "@/components/ui/Segmented";
 import { confirmAlert, showError } from "@/components/ui/AlertHost";
@@ -76,6 +77,8 @@ export function CalendarView({
     else go(addDays(selected, view === "week" ? n * 7 : n));
   };
 
+  const swipe = useSwipe(shift);
+
   const year = selected.getFullYear();
   const month = selected.getMonth();
   const weekStart = addDays(selected, -selected.getDay());
@@ -122,7 +125,7 @@ export function CalendarView({
         <Segmented label="Calendar view" options={VIEWS} value={view} onChange={setView} />
 
         <div className="lg:grid lg:grid-cols-[1.5fr_1fr] lg:items-start lg:gap-6">
-          <div className={cn("glass overflow-hidden p-3 sm:p-4", view === "day" && "lg:col-span-2")}>
+          <div {...swipe} className={cn("glass touch-pan-y overflow-hidden p-2 sm:p-4", view === "day" && "lg:col-span-2")}>
             <div className="flex items-center gap-2 pb-1 pl-2">
               <p className="flex-1 text-[19px] font-bold tracking-tight" suppressHydrationWarning>
                 {label}
@@ -263,7 +266,7 @@ function ItemRow({ item, deleting, onEdit, onDelete }: { item: Item; deleting: b
     <>
       <span className="h-9 w-1 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[16px] font-medium">{item.title}</span>
+        <span className="line-clamp-2 text-[16px] font-medium leading-snug [overflow-wrap:anywhere]">{item.title}</span>
         <span className="block text-[13px] text-muted" suppressHydrationWarning>
           {formatDeadline(item.date)}
         </span>

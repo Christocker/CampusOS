@@ -32,7 +32,7 @@ export function Segmented<T extends string>({
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "relative min-h-[38px] min-w-0 flex-1 truncate rounded-full px-3 text-[14px] font-semibold transition-colors duration-200",
+            "relative min-h-[44px] min-w-0 flex-1 truncate rounded-full px-3 text-[14px] font-semibold transition-colors duration-200",
             o.value === value ? "text-ink" : "text-muted",
           )}
         >

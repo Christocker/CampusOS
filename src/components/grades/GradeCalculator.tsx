@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { GradeResults } from "@/components/grades/GradeResults";
 import { TermCard } from "@/components/grades/TermCard";
 import { Select } from "@/components/ui/Input";
@@ -18,10 +18,27 @@ import {
   type TermKey,
 } from "@/features/grades/types";
 
+const isTerm = (term: unknown) =>
+  Array.isArray(term) &&
+  term.length > 0 &&
+  term.every((c) => typeof c?.name === "string" && typeof c.weight === "string" && typeof c.quantity === "string" && Array.isArray(c.activities));
+
+/** Scores left in this tab earlier, ignoring anything unreadable. */
+function loadBooks(key: string): Record<string, GradebookState> {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) ?? "{}") as Record<string, GradebookState>;
+    return Object.fromEntries(Object.entries(saved).filter(([, book]) => TERMS.every((term) => isTerm(book?.[term]))));
+  } catch {
+    return {};
+  }
+}
+
 export function GradeCalculator({
+  userId,
   subjects,
   initialSubjectId,
 }: {
+  userId: string;
   subjects: GradeSubject[];
   initialSubjectId?: string;
 }) {
@@ -32,13 +49,28 @@ export function GradeCalculator({
     return subjects[0]?.id ?? "";
   });
 
-  // Session-only by design: everything lives in this component's state and
-  // resets when the page unmounts or reloads.
+  // Session-only by design, never sent to the server. Kept in the tab's own
+  // storage because phones reload a page after switching apps for a while.
+  const storageKey = `grades:${userId}`;
   const [books, setBooks] = useState<Record<string, GradebookState>>(() =>
     Object.fromEntries(
       subjects.map((subject) => [subject.id, createDefaultGradebook()]),
     ),
   );
+
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    setBooks((current) => ({ ...current, ...loadBooks(storageKey) }));
+    setLoaded(true);
+  }, [storageKey]);
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(books));
+    } catch {
+      // Storage can be full or blocked; the calculator still works.
+    }
+  }, [loaded, storageKey, books]);
 
   const activeSubject = subjects.find((subject) => subject.id === subjectId);
   const activeBook = books[subjectId] ?? createDefaultGradebook();
@@ -142,7 +174,7 @@ export function GradeCalculator({
           </div>
         </div>
         <p className="mt-3 text-[13px] text-muted">
-          Session only — scores reset when you leave or reload this page.
+          Scores stay until you close CampusOS. They aren&apos;t saved to your account.
         </p>
       </div>
 

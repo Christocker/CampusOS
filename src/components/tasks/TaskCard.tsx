@@ -69,7 +69,7 @@ export function TaskCard({
         <span className="min-w-0 flex-1">
           <span
             className={cn(
-              "block truncate text-[16px] font-medium transition-colors duration-200",
+              "line-clamp-2 text-[16px] font-medium leading-snug [overflow-wrap:anywhere] transition-colors duration-200",
               completed && "text-muted line-through decoration-muted/60",
             )}
           >

@@ -2,7 +2,7 @@
 
 import { Icon } from "@/components/ui/Icon";
 import { CategorySettings } from "@/components/grades/CategorySettings";
-import { TermTable } from "@/components/grades/TermTable";
+import { ScoreList } from "@/components/grades/ScoreList";
 import { formatNumber, formatPercent } from "@/features/grades/format";
 import {
   TERM_LABELS,
@@ -66,41 +66,40 @@ export function TermCard({
         </p>
       )}
 
-      <div className="mx-4 mb-4 flex items-start gap-2.5 rounded-2xl bg-brand/[0.1] px-4 py-3 text-[14px] leading-snug text-ink/85">
-        <Icon name="info" className="size-[18px] text-tint" />
-        <p>
-          Type each score in the top box and its max in the small box
-          underneath — for example <span className="font-semibold">45 / 50</span>.
-          Every activity can have a different max. Blank scores are ignored.
-        </p>
-      </div>
+      {term === "midterms" && (
+        <div className="mx-4 mb-4 flex items-start gap-2.5 rounded-2xl bg-brand/[0.1] px-4 py-3 text-[14px] leading-snug text-ink/85">
+          <Icon name="info" className="size-[18px] text-tint" />
+          <p>
+            Tap a category, then type each score and its max — for example <span className="font-semibold">45 / 50</span>.
+            Every activity can have a different max. Blank scores are ignored.
+          </p>
+        </div>
+      )}
 
-      <TermTable
+      <ScoreList
         categories={categories}
+        startOpen={term === "midterms"}
         onScoreChange={onScoreChange}
         onMaxChange={onMaxChange}
       />
 
-      <div className="flex items-center justify-between px-5 pb-1 pt-5">
-        <h3 className="text-[16px] font-semibold">
-          Weights &amp; quantities
-        </h3>
-        <button
-          type="button"
-          onClick={onReset}
-          className="press flex h-10 items-center gap-1.5 rounded-full bg-ink/[0.07] px-4 text-[14px] font-semibold text-muted"
-        >
-          <Icon name="refresh" className="size-4" />
-          Reset
-        </button>
-      </div>
-
-      <div className="pb-2">
-        <CategorySettings
-          categories={categories}
-          onCategoryChange={onCategoryChange}
-        />
-      </div>
+      <details className="group">
+        <summary className="press-row flex min-h-[56px] cursor-pointer list-none items-center gap-3 px-5 [&::-webkit-details-marker]:hidden">
+          <h3 className="flex-1 text-[16px] font-medium">Weights &amp; quantities</h3>
+          <Icon name="down" className="size-4 text-muted transition-transform duration-300 group-open:rotate-180" />
+        </summary>
+        <CategorySettings categories={categories} onCategoryChange={onCategoryChange} />
+        <div className="px-5 pb-5">
+          <button
+            type="button"
+            onClick={onReset}
+            className="press flex h-11 items-center gap-1.5 rounded-full bg-ink/[0.07] px-4 text-[14px] font-semibold text-muted"
+          >
+            <Icon name="refresh" className="size-4" />
+            Reset {TERM_LABELS[term].toLowerCase()}
+          </button>
+        </div>
+      </details>
     </section>
   );
 }

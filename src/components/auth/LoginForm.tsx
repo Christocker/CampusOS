@@ -8,14 +8,16 @@ import { loginAction, loginWithCodeAction, type ActionState } from "@/features/a
 
 const initial: ActionState = {};
 const MODES = [
-  { value: "admin", label: "Admin" },
   { value: "code", label: "Access code" },
+  { value: "admin", label: "Email" },
 ] as const;
 
 export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
-  const [mode, setMode] = useState<"admin" | "code">("admin");
+  const [mode, setMode] = useState<"admin" | "code">("code");
   const [admin, adminAction, adminPending] = useActionState(loginAction, initial);
   const [code, codeAction, codePending] = useActionState(loginWithCodeAction, initial);
+  // Student codes are numbers, so phones open the number pad. Admin codes have letters.
+  const [letters, setLetters] = useState(false);
   const isAdmin = mode === "admin";
 
   return (
@@ -39,8 +41,15 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
         ) : (
           <div>
             <Label htmlFor="code">Access code</Label>
-            <Input id="code" name="code" placeholder="e.g. 4827" inputMode="numeric" autoComplete="off" spellCheck={false} maxLength={32} required />
-            <p className="mt-2 px-1 text-[14px] text-muted">The 4 numbers your admin gave you.</p>
+            <Input id="code" name="code" placeholder="e.g. 4827" inputMode={letters ? "text" : "numeric"} autoComplete="off" autoCapitalize="characters" enterKeyHint="go" spellCheck={false} maxLength={32} required />
+            <div className="flex flex-wrap items-center justify-between gap-x-3 px-1 text-[14px] text-muted">
+              <p className="pt-2">The code your admin gave you.</p>
+              {!letters && (
+                <button type="button" onClick={() => setLetters(true)} className="min-h-[44px] font-semibold text-tint">
+                  My code has letters
+                </button>
+              )}
+            </div>
           </div>
         )}
         <FormError>{isAdmin ? admin.error : code.error}</FormError>

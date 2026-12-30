@@ -40,7 +40,7 @@ export function EventFormModal({
           <Input id="title" name="title" defaultValue={event?.title} placeholder="e.g. MIDTERM EXAM" autoCapitalize="characters" maxLength={120} required />
           <FieldError errors={state.fieldErrors?.title} />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-[2fr_3fr] gap-3">
           <div className="min-w-0">
             <Label htmlFor="type">Type</Label>
             <Select id="type" name="type" defaultValue={event?.type ?? "EVENT"}>

@@ -17,6 +17,7 @@ export function GroupsView({ groups }: { groups: (Group & { _count: { members: n
     <>
       <Screen
         title="Groups"
+        back="/"
         subtitle={count(groups.length, "group")}
         actions={
           <Button size="sm" onClick={() => setOpen(true)}>
@@ -30,7 +31,7 @@ export function GroupsView({ groups }: { groups: (Group & { _count: { members: n
               <Link key={g.id} href={`/groups/${g.id}`} className="press-row flex items-center gap-3.5 px-4 py-3.5">
                 <GlassIcon name="users" tone="purple" className="size-11" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[16px] font-medium">{g.name}</span>
+                  <span className="line-clamp-2 text-[16px] font-medium">{g.name}</span>
                   <span className="block text-[13px] text-muted">
                     {count(g._count.members, "member")} · {count(g._count.tasks, "task")}
                   </span>

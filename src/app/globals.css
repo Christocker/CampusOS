@@ -454,6 +454,26 @@ dialog.alert {
   animation: pop-in 0.28s var(--ease) backwards;
 }
 
+/* While typing on Android the keyboard shrinks the page, so make room by
+   hiding the tab bar and letting the Ask box sit right above the keyboard. */
+.composer {
+  position: sticky;
+  bottom: calc(76px + max(14px, env(safe-area-inset-bottom)));
+}
+@media (min-width: 1024px) {
+  .composer {
+    bottom: 16px;
+  }
+}
+@media (pointer: coarse) and (max-height: 600px) {
+  body:has(main :is(input, textarea):focus) :is(.tabbar, .composer-quick) {
+    display: none;
+  }
+  body:has(main :is(input, textarea):focus) .composer {
+    bottom: 8px;
+  }
+}
+
 /* ---- Fallbacks ------------------------------------------------------- */
 
 html[data-lite] .chrome {

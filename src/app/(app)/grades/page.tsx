@@ -30,7 +30,7 @@ export default async function GradesPage({
   return (
     <Screen title="Grade Calculator" subtitle="Weighted midterm and final grades" back="/">
       {options.length ? (
-        <GradeCalculator subjects={options} initialSubjectId={subject} />
+        <GradeCalculator userId={user.id} subjects={options} initialSubjectId={subject} />
       ) : (
         <EmptyState
           icon="calculator"

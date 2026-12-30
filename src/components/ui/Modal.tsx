@@ -137,7 +137,10 @@ export const Modal = forwardRef<
           </button>
         </div>
       </header>
-      <div className="sheet-body px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-1">{children}</div>
+      <div className="sheet-body px-5 pt-1">
+        {/* Padding sits inside, so a pinned Save bar can reach the very bottom. */}
+        <div className="pb-[calc(24px+env(safe-area-inset-bottom))]">{children}</div>
+      </div>
     </dialog>
   );
 });

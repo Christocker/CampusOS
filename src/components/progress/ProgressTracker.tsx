@@ -96,7 +96,7 @@ export function ProgressTracker({
   }, [subjects, users, tasks, completionMap, enrollments, currentUserId]);
 
   return (
-    <Screen title="Progress" className="space-y-5">
+    <Screen title="Progress" back="/" className="space-y-5">
       <div className="glass flex items-center gap-5 p-5">
         <ProgressRing value={mine.pct} label="Overall progress" />
         <div>

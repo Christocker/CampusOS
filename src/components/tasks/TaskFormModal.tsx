@@ -28,7 +28,7 @@ export function TaskFormModal({ onClose, subjects, task }: { onClose: () => void
           <Textarea id="description" name="description" defaultValue={task?.description ?? ""} placeholder="OPTIONAL DETAILS" autoCapitalize="characters" maxLength={1000} />
           <FieldError errors={state.fieldErrors?.description} />
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-4 sm:grid-cols-2 sm:gap-3">
           <div className="min-w-0">
             <Label htmlFor="subject">Subject</Label>
             <Select id="subject" name="subjectId" defaultValue={task?.subjectId ?? ""} required>

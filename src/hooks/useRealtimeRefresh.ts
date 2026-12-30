@@ -4,6 +4,8 @@ import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 const POLL_MS = 5000;
+/** Phones check less often, to save battery and mobile data. */
+const PHONE_POLL_MS = 15_000;
 
 /**
  * Refreshes the page when anyone changes data. While the tab is visible it
@@ -40,7 +42,7 @@ export function useRealtimeRefresh() {
     };
 
     void check();
-    const timer = setInterval(check, POLL_MS);
+    const timer = setInterval(check, window.matchMedia("(pointer: coarse)").matches ? PHONE_POLL_MS : POLL_MS);
     document.addEventListener("visibilitychange", check);
 
     return () => {

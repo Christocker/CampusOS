@@ -79,7 +79,7 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
 
 export function SectionLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <Link href={href} className="press -my-2 py-2 text-[15px] font-semibold text-tint">
+    <Link href={href} className="press -my-3 -mr-1 flex min-h-[44px] min-w-[44px] items-center justify-end px-1 text-[15px] font-semibold text-tint">
       {children}
     </Link>
   );

@@ -31,7 +31,7 @@ export function SubjectCard({
           <Icon name="book" className="" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[16px] font-medium">
+          <span className="line-clamp-2 text-[16px] font-medium leading-snug [overflow-wrap:anywhere]">
             {subject.classCode ? `[${subject.classCode}] ` : ""}
             {subject.name}
           </span>

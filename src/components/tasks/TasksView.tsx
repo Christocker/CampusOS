@@ -12,7 +12,7 @@ import type { Subject, Task } from "@prisma/client";
 
 type TaskWithSubject = Task & { subject?: Subject | null };
 
-const tabs = ["All", "Incomplete", "Overdue", "Today", "Upcoming", "Completed"] as const;
+const tabs = ["To do", "Overdue", "Today", "Upcoming", "Completed", "All"] as const;
 type Tab = (typeof tabs)[number];
 
 function filterTasks(tasks: TaskWithSubject[], completionMap: Map<string, boolean>, tab: Tab) {
@@ -26,7 +26,7 @@ function filterTasks(tasks: TaskWithSubject[], completionMap: Map<string, boolea
     switch (tab) {
       case "All":
         return true;
-      case "Incomplete":
+      case "To do":
         return !isDone;
       case "Completed":
         return isDone;
@@ -50,9 +50,13 @@ export function TasksView({
   subjects: Subject[];
   completionMap: Map<string, boolean>;
 }) {
-  const [tab, setTab] = useState<Tab>("All");
+  const [tab, setTab] = useState<Tab>("To do");
   const [open, setOpen] = useState(false);
-  const filtered = useMemo(() => filterTasks(tasks, completionMap, tab), [tasks, completionMap, tab]);
+  const lists = useMemo(
+    () => new Map(tabs.map((t) => [t, filterTasks(tasks, completionMap, t)])),
+    [tasks, completionMap],
+  );
+  const filtered = lists.get(tab)!;
 
   return (
     <>
@@ -74,11 +78,14 @@ export function TasksView({
               aria-pressed={tab === t}
               onClick={() => setTab(t)}
               className={cn(
-                "press h-10 shrink-0 rounded-full px-4 text-[15px] font-semibold",
+                "press h-11 shrink-0 rounded-full px-4 text-[15px] font-semibold",
                 tab === t ? "bg-[#00703C] text-white" : "bg-ink/[0.07] text-muted",
               )}
             >
               {t}
+              {t !== "All" && t !== "Completed" && lists.get(t)!.length > 0 && (
+                <span className="ml-1.5 tabular-nums opacity-70">{lists.get(t)!.length}</span>
+              )}
             </button>
           ))}
         </div>
