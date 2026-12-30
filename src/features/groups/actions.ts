@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { userCanUseSubject } from "@/lib/enrollment";
@@ -16,27 +15,50 @@ import { notifyTask } from "@/features/notifications/notify";
 import { formatDay } from "@/lib/utils";
 import type { ActionState } from "@/features/shared/validations";
 
+function parseGroup(formData: FormData) {
+  return groupSchema.safeParse({
+    name: String(formData.get("name") ?? "").trim().toUpperCase(),
+    description: String(formData.get("description") ?? "").trim().toUpperCase(),
+  });
+}
+
+/** Real accounts among the picked ids; anything else is ignored. */
+async function pickedUsers(formData: FormData, field: "add" | "remove", except: string[]) {
+  const ids = formData.getAll(field).map(String).slice(0, 500);
+  const users = await prisma.user.findMany({ where: { id: { in: ids, notIn: except } }, select: { id: true } });
+  return users.map((u) => u.id);
+}
+
+async function subjectError(userId: string, subjectId: string): Promise<string | null> {
+  const subject = await prisma.subject.findUnique({ where: { id: subjectId } });
+  if (!subject) return "Invalid subject.";
+  return (await userCanUseSubject(userId, subject)) ? null : "You are not enrolled in that subject.";
+}
+
 export async function createGroupAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
   const user = await requireUser();
   if (!user) return { error: "Session expired. Please sign in again." };
-  const parsed = groupSchema.safeParse({
-    name: String(formData.get("name") ?? "").trim().toUpperCase(),
-    description: String(formData.get("description") ?? "").trim().toUpperCase(),
-  });
-
+  const parsed = parseGroup(formData);
   if (!parsed.success) {
     return { error: "Check the form.", fieldErrors: parsed.error.flatten().fieldErrors };
   }
+
+  const subjectId = String(formData.get("subjectId") ?? "") || null;
+  const problem = subjectId && (await subjectError(user.id, subjectId));
+  if (problem) return { error: problem };
+  const others = await pickedUsers(formData, "add", [user.id]);
 
   await prisma.group.create({
     data: {
       name: parsed.data.name,
       description: parsed.data.description || null,
       ownerId: user.id,
-      members: { create: { userId: user.id, role: "ADMIN" } },
+      createdById: user.id,
+      subjectId,
+      members: { create: [{ userId: user.id, role: "ADMIN" }, ...others.map((userId) => ({ userId }))] },
     },
   });
 
@@ -44,9 +66,8 @@ export async function createGroupAction(
   return { ok: true };
 }
 
-const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email");
-
-export async function addMemberAction(
+/** Any member may edit the group and its members. The owner can't be removed. */
+export async function updateGroupAction(
   groupId: string,
   _prev: ActionState,
   formData: FormData,
@@ -56,62 +77,34 @@ export async function addMemberAction(
   if (typeof groupId !== "string" || !groupId) return { error: "Invalid group." };
   const group = await prisma.group.findUnique({
     where: { id: groupId },
-    include: { members: true },
+    include: { members: { select: { userId: true } } },
   });
-  // Any member (incl. owner) may invite — shared study-group model.
   if (!group || !group.members.some((m) => m.userId === user.id)) {
-    return { error: "Only group members can add members." };
+    return { error: "Only group members can edit this group." };
   }
 
-  const parsedEmail = emailSchema.safeParse(String(formData.get("email") ?? ""));
-  if (!parsedEmail.success) {
-    return { error: "Enter a valid email address." };
+  const parsed = parseGroup(formData);
+  if (!parsed.success) {
+    return { error: "Check the form.", fieldErrors: parsed.error.flatten().fieldErrors };
   }
+  const subjectId = String(formData.get("subjectId") ?? "") || null;
+  const problem = subjectId && subjectId !== group.subjectId && (await subjectError(user.id, subjectId));
+  if (problem) return { error: problem };
 
-  const invitee = await prisma.user.findUnique({
-    where: { email: parsedEmail.data },
-  });
-  if (!invitee) return { error: "No user with that email exists yet." };
+  // Only the changes are sent, so two people editing at once don't undo each other.
+  const [add, remove] = await Promise.all([
+    pickedUsers(formData, "add", []),
+    pickedUsers(formData, "remove", [group.ownerId, user.id]),
+  ]);
+  await prisma.$transaction([
+    prisma.group.update({
+      where: { id: groupId },
+      data: { name: parsed.data.name, description: parsed.data.description || null, subjectId },
+    }),
+    prisma.groupMember.createMany({ data: add.map((userId) => ({ groupId, userId })), skipDuplicates: true }),
+    prisma.groupMember.deleteMany({ where: { groupId, userId: { in: remove } } }),
+  ]);
 
-  const already = group.members.some((m) => m.userId === invitee.id);
-  if (already) return { error: "User is already a member." };
-
-  try {
-    await prisma.groupMember.create({
-      data: { groupId, userId: invitee.id, role: "MEMBER" },
-    });
-  } catch (err) {
-    console.error("[Groups] add member failed:", err);
-    return { error: "Failed to add member. Please try again." };
-  }
-
-  revalidatePath(`/groups/${groupId}`);
-  revalidatePath("/groups");
-  return { ok: true };
-}
-
-export async function removeMemberAction(
-  groupId: string,
-  memberUserId: string,
-): Promise<ActionState> {
-  const user = await requireUser();
-  if (!user) return { error: "Session expired. Please sign in again." };
-  if (typeof groupId !== "string" || typeof memberUserId !== "string") {
-    return { error: "Invalid request." };
-  }
-  const group = await prisma.group.findUnique({ where: { id: groupId } });
-  if (!group || group.ownerId !== user.id) {
-    return { error: "Only the group owner can remove members." };
-  }
-  if (memberUserId === user.id) return { error: "You cannot remove yourself." };
-
-  const membership = await prisma.groupMember.findUnique({
-    where: { groupId_userId: { groupId, userId: memberUserId } },
-    select: { id: true },
-  });
-  if (!membership) return { error: "That user is not a member of this group." };
-
-  await prisma.groupMember.delete({ where: { id: membership.id } });
   revalidatePath(`/groups/${groupId}`);
   revalidatePath("/groups");
   return { ok: true };
@@ -268,6 +261,8 @@ export async function createGroupTaskAction(
 
   revalidatePath(`/groups/${groupId}`);
   revalidatePath("/groups");
+  revalidatePath("/tasks");
+  revalidatePath("/");
   if (subjectId) revalidatePath(`/subjects/${subjectId}`);
   return { ok: true };
 }

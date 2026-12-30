@@ -2,67 +2,52 @@
 
 import { useMemo, useState } from "react";
 import { Screen } from "@/components/layout/Screen";
-import { TaskCard } from "@/components/tasks/TaskCard";
-import { TaskFormModal } from "@/components/forms";
+import { ItemList } from "@/components/items/ItemList";
+import { ItemFormModal } from "@/components/forms";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { cn } from "@/lib/utils";
-import type { Subject, Task } from "@prisma/client";
+import { mergeItems, timingOf, type EventRow, type TaskRow, type Timing } from "@/lib/items";
+import type { Subject } from "@prisma/client";
 
-type TaskWithSubject = Task & { subject?: Subject | null };
-
-const tabs = ["To do", "Overdue", "Today", "Upcoming", "Completed", "All"] as const;
+const tabs = ["To do", "Overdue", "Today", "Upcoming", "Done", "All"] as const;
 type Tab = (typeof tabs)[number];
 
-function filterTasks(tasks: TaskWithSubject[], completionMap: Map<string, boolean>, tab: Tab) {
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const tomorrow = new Date(today);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-
-  return tasks.filter((t) => {
-    const isDone = completionMap.get(t.id) === true;
-    switch (tab) {
-      case "All":
-        return true;
-      case "To do":
-        return !isDone;
-      case "Completed":
-        return isDone;
-      // The date tabs never include finished tasks or ones without a deadline.
-      case "Overdue":
-        return !isDone && !!t.deadline && t.deadline < today;
-      case "Today":
-        return !isDone && !!t.deadline && t.deadline >= today && t.deadline < tomorrow;
-      case "Upcoming":
-        return !isDone && !!t.deadline && t.deadline >= tomorrow;
-    }
-  });
+function inTab(tab: Tab, timing: Timing) {
+  if (tab === "All") return true;
+  if (tab === "To do") return timing !== "done";
+  return timing === tab.toLowerCase();
 }
 
 export function TasksView({
   tasks,
+  events,
   subjects,
   completionMap,
 }: {
-  tasks: TaskWithSubject[];
+  tasks: TaskRow[];
+  events: EventRow[];
   subjects: Subject[];
   completionMap: Map<string, boolean>;
 }) {
   const [tab, setTab] = useState<Tab>("To do");
   const [open, setOpen] = useState(false);
-  const lists = useMemo(
-    () => new Map(tabs.map((t) => [t, filterTasks(tasks, completionMap, t)])),
-    [tasks, completionMap],
-  );
+  const lists = useMemo(() => {
+    const now = new Date();
+    const items = mergeItems(tasks, events).map((item) => ({
+      item,
+      timing: timingOf(item, !!item.task && completionMap.get(item.task.id) === true, now),
+    }));
+    return new Map(tabs.map((t) => [t, items.filter((i) => inTab(t, i.timing)).map((i) => i.item)]));
+  }, [tasks, events, completionMap]);
   const filtered = lists.get(tab)!;
 
   return (
     <>
       <Screen
         title="Tasks"
-        subtitle={`${tasks.length} total`}
+        subtitle={`${tasks.length + events.length} total · exams and events included`}
         className="space-y-4"
         actions={
           <Button size="sm" onClick={() => setOpen(true)}>
@@ -70,7 +55,7 @@ export function TasksView({
           </Button>
         }
       >
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0" role="group" aria-label="Filter tasks">
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:px-0" role="group" aria-label="Filter">
           {tabs.map((t) => (
             <button
               key={t}
@@ -83,7 +68,7 @@ export function TasksView({
               )}
             >
               {t}
-              {t !== "All" && t !== "Completed" && lists.get(t)!.length > 0 && (
+              {t !== "All" && t !== "Done" && lists.get(t)!.length > 0 && (
                 <span className="ml-1.5 tabular-nums opacity-70">{lists.get(t)!.length}</span>
               )}
             </button>
@@ -91,22 +76,18 @@ export function TasksView({
         </div>
 
         {filtered.length ? (
-          <div key={tab} className="glass rows rows-long overflow-hidden">
-            {filtered.map((t) => (
-              <TaskCard key={t.id} task={t} completed={completionMap.get(t.id) === true} />
-            ))}
-          </div>
+          <ItemList key={tab} items={filtered} completionMap={completionMap} subjects={subjects} />
         ) : (
           <EmptyState
             key={tab}
             icon="tasks"
-            title="No tasks here"
-            description="Create a task to keep your academic life on track."
-            action={<Button onClick={() => setOpen(true)}>New task</Button>}
+            title="Nothing here"
+            description="Add a task, exam or event to stay on track."
+            action={<Button onClick={() => setOpen(true)}>Add something</Button>}
           />
         )}
       </Screen>
-      {open && <TaskFormModal onClose={() => setOpen(false)} subjects={subjects} />}
+      {open && <ItemFormModal onClose={() => setOpen(false)} subjects={subjects} />}
     </>
   );
 }

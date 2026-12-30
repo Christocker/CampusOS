@@ -57,6 +57,7 @@ model User {
   tasks       Task[]
   memberships GroupMember[]
   ownedGroups Group[]
+  createdGroups Group[] @relation("CreatedGroups")
   files       File[]
   comments    Comment[]
   events      CalendarEvent[]
@@ -103,6 +104,7 @@ model Subject {
   enrollments UserEnrollment[]
   events      CalendarEvent[]  @relation("SubjectCalendarEvents")
   files       File[]           @relation("SubjectFiles")
+  groups      Group[]
 
   @@index([userId])
 }
@@ -137,14 +139,20 @@ model Group {
   name        String
   description String?
   ownerId     String
+  /// Stays the same when ownership is handed over.
+  createdById String?
+  subjectId   String?
   createdAt   DateTime      @default(now())
 
   owner   User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdBy User?       @relation("CreatedGroups", fields: [createdById], references: [id], onDelete: SetNull)
+  subject Subject?      @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   members GroupMember[]
   tasks   Task[]
   files   File[]
 
   @@index([ownerId])
+  @@index([subjectId])
 }
 
 model GroupMember {

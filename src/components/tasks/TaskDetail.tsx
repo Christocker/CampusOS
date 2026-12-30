@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Screen, SectionTitle } from "@/components/layout/Screen";
-import { TaskFormModal } from "@/components/forms";
+import { ItemFormModal } from "@/components/forms";
 import { Button, roundClass } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Spinner } from "@/components/ui/Spinner";
@@ -159,7 +159,7 @@ export function TaskDetail({
           </form>
         </section>
       </Screen>
-      {editOpen && <TaskFormModal onClose={() => setEditOpen(false)} subjects={subjects} task={task} />}
+      {editOpen && <ItemFormModal onClose={() => setEditOpen(false)} subjects={subjects} task={task} />}
     </>
   );
 }

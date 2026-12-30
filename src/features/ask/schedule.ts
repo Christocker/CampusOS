@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { isDateOnly } from "@/lib/datetime";
-import { getUsableSubjectIds, visibleTaskFilter } from "@/lib/enrollment";
+import { getUsableSubjectIds, visibleEventFilter, visibleTaskFilter } from "@/lib/enrollment";
 
 export type ScheduleItem = {
   kind: "exam" | "task" | "event";
@@ -30,7 +30,7 @@ export async function loadSchedule(userId: string, timeZone: string): Promise<Sc
   const usable = await getUsableSubjectIds(userId);
   const [tasks, events] = await Promise.all([
     prisma.task.findMany({
-      where: { OR: [visibleTaskFilter(userId, usable), { group: { members: { some: { userId } } } }] },
+      where: visibleTaskFilter(userId, usable),
       select: {
         title: true,
         description: true,
@@ -41,7 +41,7 @@ export async function loadSchedule(userId: string, timeZone: string): Promise<Sc
       },
     }),
     prisma.calendarEvent.findMany({
-      where: { userId },
+      where: visibleEventFilter(userId, usable),
       select: { title: true, description: true, start: true, allDay: true, type: true, subject: { select: { name: true } } },
     }),
   ]);

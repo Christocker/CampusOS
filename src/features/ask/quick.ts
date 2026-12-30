@@ -11,7 +11,7 @@ export function quickAnswer(id: QuickId, s: Schedule): string {
 
   if (id === "exam") {
     const exams = s.items.filter((i) => i.kind === "exam" && !i.done && isAhead(i, s));
-    if (!exams.length) return "I don't see any upcoming exams. Add one in Calendar with the type Exam, and I'll find it.";
+    if (!exams.length) return "I don't see any upcoming exams. Tap + and choose Exam, and I'll find it.";
     return list(exams.length === 1 ? "Your next exam:" : "Your next exams:", exams.slice(0, 3));
   }
   if (id === "week") {

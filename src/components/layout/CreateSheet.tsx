@@ -3,15 +3,14 @@
 import { useRef, useState } from "react";
 import { Modal, type SheetHandle } from "@/components/ui/Modal";
 import { GlassIcon, Icon, type IconName, type Tone } from "@/components/ui/Icon";
-import { EventFormModal, GroupFormModal, SubjectFormModal, TaskFormModal } from "@/components/forms";
+import { GroupFormModal, ItemFormModal, SubjectFormModal } from "@/components/forms";
 import type { SubjectOption } from "@/lib/constants";
 
-type Mode = "task" | "subject" | "event" | "group";
+type Mode = "item" | "subject" | "group";
 
 const OPTIONS: { key: Mode; icon: IconName; tone: Tone; label: string; hint: string }[] = [
-  { key: "task", icon: "tasks", tone: "brand", label: "Task", hint: "Add a to-do" },
+  { key: "item", icon: "tasks", tone: "brand", label: "Task, exam or event", hint: "Anything with a date" },
   { key: "subject", icon: "book", tone: "blue", label: "Subject", hint: "Add a course" },
-  { key: "event", icon: "calendar", tone: "red", label: "Event", hint: "Exam or deadline" },
   { key: "group", icon: "users", tone: "purple", label: "Group", hint: "Study group" },
 ];
 
@@ -46,10 +45,9 @@ export function CreateSheet({ open, onClose, subjects }: { open: boolean; onClos
           </div>
         </Modal>
       )}
-      {mode === "task" && <TaskFormModal onClose={done} subjects={subjects} />}
+      {mode === "item" && <ItemFormModal onClose={done} subjects={subjects} />}
       {mode === "subject" && <SubjectFormModal onClose={done} />}
-      {mode === "event" && <EventFormModal onClose={done} subjects={subjects} />}
-      {mode === "group" && <GroupFormModal onClose={done} />}
+      {mode === "group" && <GroupFormModal onClose={done} subjects={subjects} />}
     </>
   );
 }

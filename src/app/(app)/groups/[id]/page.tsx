@@ -23,6 +23,8 @@ export default async function GroupDetailPage({
         include: { user: { select: { id: true, name: true } } },
         orderBy: { joinedAt: "asc" },
       },
+      subject: { select: { id: true, name: true, classCode: true, color: true } },
+      createdBy: { select: { name: true } },
       tasks: { include: { subject: true }, orderBy: { deadline: "asc" } },
     },
   });

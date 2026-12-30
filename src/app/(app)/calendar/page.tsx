@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/session";
 import { SessionExpired } from "@/components/auth/SessionExpired";
 import {
   getUsableSubjectIds,
+  getVisibleEvents,
   visibleTaskFilter,
 } from "@/lib/enrollment";
 import { CalendarView } from "@/components/calendar/CalendarView";
@@ -18,8 +19,7 @@ export default async function CalendarPage() {
       where: { deadline: { not: null }, ...visibleTaskFilter(user.id, usableIds) },
       include: { subject: true },
     }),
-    // A user's calendar shows their own events (not everyone's).
-    prisma.calendarEvent.findMany({ where: { userId: user.id } }),
+    getVisibleEvents(user.id),
     prisma.subject.findMany({
       where: { id: { in: usableIds } },
       orderBy: { name: "asc" },

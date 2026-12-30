@@ -3,9 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
-import { userCanUseSubject } from "@/lib/enrollment";
+import { userCanEditEvent, userCanUseSubject } from "@/lib/enrollment";
 import { parseWallClock } from "@/lib/datetime";
 import { eventSchema, type ActionState } from "@/features/shared/validations";
+
+/** Exams and events show on the calendar, Home, Tasks and their subject. */
+function revalidateEventSurfaces() {
+  revalidatePath("/calendar");
+  revalidatePath("/");
+  revalidatePath("/tasks");
+  revalidatePath("/subjects/[id]", "page");
+}
 
 export async function createEventAction(
   _prev: ActionState,
@@ -83,12 +91,11 @@ export async function createEventAction(
     return { error: "Failed to create event. Please try again." };
   }
 
-  revalidatePath("/calendar");
-  revalidatePath("/");
+  revalidateEventSurfaces();
   return { ok: true };
 }
 
-/** Edit an existing event. Same validation as create, plus ownership check. */
+/** Edit an existing event. Same validation as create, plus who may change it. */
 export async function updateEventAction(
   id: string,
   _prev: ActionState,
@@ -100,8 +107,8 @@ export async function updateEventAction(
 
   const existing = await prisma.calendarEvent.findUnique({ where: { id } });
   if (!existing) return { error: "Event not found." };
-  if (existing.userId !== user.id) {
-    return { error: "You can only edit events you created." };
+  if (!(await userCanEditEvent(user.id, existing))) {
+    return { error: "Only people in its subject can change this." };
   }
 
   const tzOffset = formData.get("tzOffset");
@@ -153,6 +160,9 @@ export async function updateEventAction(
     if (!(await userCanUseSubject(user.id, subject))) {
       return { error: "You are not enrolled in that subject." };
     }
+  } else if (existing.userId !== user.id) {
+    // Without a subject it would become private to whoever added it.
+    return { error: "Only the person who added this can remove its subject." };
   }
 
   try {
@@ -173,8 +183,7 @@ export async function updateEventAction(
     return { error: "Failed to update event. Please try again." };
   }
 
-  revalidatePath("/calendar");
-  revalidatePath("/");
+  revalidateEventSurfaces();
   return { ok: true };
 }
 
@@ -185,8 +194,8 @@ export async function deleteEventAction(id: string): Promise<ActionState> {
 
   const event = await prisma.calendarEvent.findUnique({ where: { id } });
   if (!event) return { error: "Event not found." };
-  if (event.userId !== user.id) {
-    return { error: "You can only delete events you created." };
+  if (!(await userCanEditEvent(user.id, event))) {
+    return { error: "Only people in its subject can delete this." };
   }
 
   try {
@@ -195,7 +204,6 @@ export async function deleteEventAction(id: string): Promise<ActionState> {
     console.error("[Calendar] delete failed:", err);
     return { error: "Failed to delete event. Please try again." };
   }
-  revalidatePath("/calendar");
-  revalidatePath("/");
+  revalidateEventSurfaces();
   return { ok: true };
 }

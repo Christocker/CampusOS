@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
-import { getUsableSubjects, visibleTaskFilter } from "@/lib/enrollment";
+import { getUsableSubjects, getVisibleEvents, visibleTaskFilter } from "@/lib/enrollment";
 import { cn, greeting } from "@/lib/utils";
 import { SessionExpired } from "@/components/auth/SessionExpired";
 import { Screen, SectionLink, SectionTitle } from "@/components/layout/Screen";
-import { TaskCard } from "@/components/tasks/TaskCard";
+import { ItemList } from "@/components/items/ItemList";
+import { mergeItems, timingOf, type Item, type Timing } from "@/lib/items";
 import { SubjectCard } from "@/components/subjects/SubjectCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ProgressRing } from "@/components/ui/Progress";
@@ -28,13 +29,9 @@ export default async function DashboardPage() {
   const subjects = await getUsableSubjects(user.id);
 
   const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const endOfToday = new Date(startOfToday);
-  endOfToday.setDate(startOfToday.getDate() + 1);
-  const weekHorizon = new Date(startOfToday);
-  weekHorizon.setDate(startOfToday.getDate() + 8);
+  const weekHorizon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 8);
 
-  const [tasks, completions] = await Promise.all([
+  const [tasks, events, completions] = await Promise.all([
     prisma.task.findMany({
       where: visibleTaskFilter(
         user.id,
@@ -43,6 +40,7 @@ export default async function DashboardPage() {
       include: { subject: true },
       orderBy: { deadline: "asc" },
     }),
+    getVisibleEvents(user.id),
     prisma.taskCompletion.findMany({
       where: { userId: user.id },
       select: { taskId: true, completed: true },
@@ -50,22 +48,18 @@ export default async function DashboardPage() {
   ]);
 
   const completionMap = new Map(completions.map((c) => [c.taskId, c.completed]));
-  // Already ordered by deadline, so each filtered list is too.
-  const active = tasks.filter((t) => completionMap.get(t.id) !== true);
-  const done = tasks.length - active.length;
-  const overdue = active.filter((t) => t.deadline && t.deadline < startOfToday);
-  const today = active.filter((t) => t.deadline && t.deadline >= startOfToday && t.deadline < endOfToday);
-  const upcoming = active.filter((t) => t.deadline && t.deadline >= endOfToday && t.deadline <= weekHorizon);
-  const noDeadline = active.filter((t) => !t.deadline);
+  const isDone = (id: string) => completionMap.get(id) === true;
+  const done = tasks.filter((t) => isDone(t.id)).length;
+  const items = mergeItems(tasks, events);
+  const when = (...timings: Timing[]) => items.filter((i) => timings.includes(timingOf(i, !!i.task && isDone(i.task.id), now)));
+  const overdue = when("overdue");
+  const today = when("today");
+  const upcoming = when("upcoming").filter((i) => i.at! <= weekHorizon);
+  const noDeadline = when("undated");
   const current = [...overdue, ...today];
 
-  const list = (items: typeof tasks) => (
-    <div className="glass rows overflow-hidden">
-      {items.map((t) => (
-        <TaskCard key={t.id} task={t} completed={completionMap.get(t.id) === true} />
-      ))}
-    </div>
-  );
+  const options = subjects.map(({ id, name, classCode }) => ({ id, name, classCode }));
+  const list = (rows: Item[]) => <ItemList items={rows} completionMap={completionMap} subjects={options} />;
 
   const stats = [
     { label: "Overdue", value: overdue.length, className: overdue.length ? "text-danger" : "" },

@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getUsableSubjects, getVisibleEvents } from "@/lib/enrollment";
+import { mergeItems } from "@/lib/items";
 import { requireUser } from "@/lib/session";
 import { SessionExpired } from "@/components/auth/SessionExpired";
 import { SubjectDetail } from "@/components/subjects/SubjectDetail";
@@ -18,12 +20,14 @@ export default async function SubjectDetailPage({
 
   // The subject catalog is intentionally shared, but only the owner may
   // edit/delete; tasks carry the acting user's completion state.
-  const [tasks, completions] = await Promise.all([
+  const [tasks, events, subjects, completions] = await Promise.all([
     prisma.task.findMany({
       where: { subjectId: id },
       include: { subject: true, user: { select: { name: true } } },
       orderBy: { deadline: "asc" },
     }),
+    getVisibleEvents(user.id, id),
+    getUsableSubjects(user.id),
     prisma.taskCompletion.findMany({
       where: { userId: user.id },
       select: { taskId: true, completed: true },
@@ -39,7 +43,8 @@ export default async function SubjectDetailPage({
   return (
     <SubjectDetail
       subject={subject}
-      tasks={tasks}
+      items={mergeItems(tasks, events)}
+      subjects={subjects.map(({ id, name, classCode }) => ({ id, name, classCode }))}
       completionMap={completionMap}
       isOwner={subject.userId === user.id}
       enrolled={Boolean(enrolled) || subject.userId === user.id}

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Screen, SectionTitle } from "@/components/layout/Screen";
-import { TaskCard } from "@/components/tasks/TaskCard";
+import { ItemList } from "@/components/items/ItemList";
 import { SubjectFormModal } from "@/components/forms";
 import { Button, buttonClass, roundClass } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -14,17 +14,21 @@ import { confirmAlert, showError } from "@/components/ui/AlertHost";
 import { useEnroll } from "@/components/subjects/useEnroll";
 import { deleteSubjectAction } from "@/features/subjects/actions";
 import { cn } from "@/lib/utils";
-import type { Subject, Task } from "@prisma/client";
+import type { SubjectOption } from "@/lib/constants";
+import type { Item } from "@/lib/items";
+import type { Subject } from "@prisma/client";
 
 export function SubjectDetail({
   subject,
-  tasks,
+  items,
+  subjects,
   completionMap,
   isOwner,
   enrolled,
 }: {
   subject: Subject;
-  tasks: (Task & { subject?: Subject | null })[];
+  items: Item[];
+  subjects: SubjectOption[];
   completionMap: Map<string, boolean>;
   isOwner: boolean;
   enrolled: boolean;
@@ -89,13 +93,9 @@ export function SubjectDetail({
         </div>
 
         <section>
-          <SectionTitle>Tasks</SectionTitle>
-          {tasks.length ? (
-            <div className="glass rows rows-long overflow-hidden">
-              {tasks.map((t) => (
-                <TaskCard key={t.id} task={t} completed={completionMap.get(t.id) === true} />
-              ))}
-            </div>
+          <SectionTitle>Tasks, exams &amp; events</SectionTitle>
+          {items.length ? (
+            <ItemList items={items} completionMap={completionMap} subjects={subjects} />
           ) : (
             <EmptyState icon="tasks" title="No tasks yet" description="Add a task for this subject." />
           )}

@@ -7,7 +7,17 @@ import { useFormSheet } from "@/hooks/useFormSheet";
 import { createGroupTaskAction } from "@/features/groups/actions";
 import type { Subject } from "@prisma/client";
 
-export function GroupTaskFormModal({ onClose, groupId, subjects }: { onClose: () => void; groupId: string; subjects: Subject[] }) {
+export function GroupTaskFormModal({
+  onClose,
+  groupId,
+  subjects,
+  defaultSubjectId,
+}: {
+  onClose: () => void;
+  groupId: string;
+  subjects: Subject[];
+  defaultSubjectId: string | null;
+}) {
   const { state, formAction, pending, sheet, close } = useFormSheet(createGroupTaskAction.bind(null, groupId));
   return (
     <Modal ref={sheet} onClose={onClose} title="New shared task">
@@ -43,7 +53,7 @@ export function GroupTaskFormModal({ onClose, groupId, subjects }: { onClose: ()
         </div>
         <div>
           <Label htmlFor="gt-subject">Subject</Label>
-          <Select id="gt-subject" name="subjectId" defaultValue="">
+          <Select id="gt-subject" name="subjectId" defaultValue={subjects.some((s) => s.id === defaultSubjectId) ? defaultSubjectId! : ""}>
             <option value="">None</option>
             {subjects.map((s) => (
               <option key={s.id} value={s.id}>

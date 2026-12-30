@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState, useTransition, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { Screen, SectionTitle } from "@/components/layout/Screen";
-import { EventFormModal } from "@/components/forms";
+import { ItemFormModal } from "@/components/forms";
 import { Button, RowButton, roundClass } from "@/components/ui/Button";
 import { useSwipe } from "@/hooks/useSwipe";
 import { Icon } from "@/components/ui/Icon";
@@ -13,9 +13,10 @@ import { confirmAlert, showError } from "@/components/ui/AlertHost";
 import { cn, formatDeadline } from "@/lib/utils";
 import { EVENT_TYPE } from "@/lib/constants";
 import { deleteEventAction } from "@/features/calendar/actions";
-import type { Subject, Task, CalendarEvent } from "@prisma/client";
+import type { EventRow } from "@/lib/items";
+import type { Subject, Task } from "@prisma/client";
 
-type Item = { id: string; title: string; date: Date; color: string; href?: string };
+type Item = { id: string; title: string; date: Date; color: string; href?: string; event?: EventRow };
 type View = "month" | "week" | "day";
 
 const VIEWS = [
@@ -34,13 +35,13 @@ export function CalendarView({
   subjects,
 }: {
   tasks: (Task & { subject?: Subject | null })[];
-  events: CalendarEvent[];
+  events: EventRow[];
   subjects: Subject[];
 }) {
   const [view, setView] = useState<View>("month");
   const [selected, setSelected] = useState(() => new Date());
   const [dir, setDir] = useState(1);
-  const [form, setForm] = useState<{ event?: CalendarEvent } | null>(null);
+  const [form, setForm] = useState<{ event?: EventRow } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [, start] = useTransition();
   const router = useRouter();
@@ -56,7 +57,7 @@ export function CalendarView({
         color: t.subject?.color ?? "#007AFF",
         href: `/tasks/${t.id}`,
       })),
-      ...events.map((e) => ({ id: e.id, title: e.title, date: new Date(e.start), color: EVENT_TYPE[e.type].color })),
+      ...events.map((e) => ({ id: e.id, title: e.title, date: new Date(e.start), color: EVENT_TYPE[e.type].color, event: e })),
     ].sort((a, b) => a.date.getTime() - b.date.getTime());
     const map = new Map<string, Item[]>();
     for (const item of items) {
@@ -99,8 +100,8 @@ export function CalendarView({
         : selected.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
   const selectedItems = byDay.get(dayKey(selected)) ?? [];
 
-  const remove = async (id: string) => {
-    const ok = await confirmAlert({ title: "Delete this event?", message: "This can’t be undone.", confirm: "Delete", destructive: true });
+  const remove = async (id: string, shared: boolean) => {
+    const ok = await confirmAlert({ title: "Delete this?", message: shared ? "It will disappear for everyone in the subject. This can’t be undone." : "This can’t be undone.", confirm: "Delete", destructive: true });
     if (!ok) return;
     setDeletingId(id);
     start(async () => {
@@ -118,7 +119,7 @@ export function CalendarView({
         className="space-y-5"
         actions={
           <Button size="sm" onClick={() => setForm({})}>
-            <Icon name="plus" className="size-[18px]" /> Event
+            <Icon name="plus" className="size-[18px]" /> New
           </Button>
         }
       >
@@ -188,8 +189,8 @@ export function CalendarView({
                     key={it.id}
                     item={it}
                     deleting={deletingId === it.id}
-                    onEdit={() => setForm({ event: events.find((e) => e.id === it.id) })}
-                    onDelete={() => remove(it.id)}
+                    onEdit={() => setForm({ event: it.event })}
+                    onDelete={() => remove(it.id, !!it.event?.subjectId)}
                   />
                 ))}
               </div>
@@ -201,7 +202,7 @@ export function CalendarView({
       </Screen>
 
       {form && (
-        <EventFormModal onClose={() => setForm(null)} subjects={subjects} defaultStart={selected} event={form.event} />
+        <ItemFormModal onClose={() => setForm(null)} subjects={subjects} defaultKind="event" defaultDate={selected} event={form.event} />
       )}
     </>
   );
@@ -261,7 +262,17 @@ function DayCell({
   );
 }
 
-function ItemRow({ item, deleting, onEdit, onDelete }: { item: Item; deleting: boolean; onEdit: () => void; onDelete: () => void }) {
+function ItemRow({
+  item,
+  deleting,
+  onEdit,
+  onDelete,
+}: {
+  item: Item;
+  deleting: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
   const body = (
     <>
       <span className="h-9 w-1 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />

@@ -10,8 +10,8 @@ import type { Draft, DraftKind } from "@/features/ask/drafts";
 import type { SubjectOption } from "@/lib/constants";
 
 const KINDS: Record<DraftKind, { icon: IconName; tone: Tone; label: string; who: string }> = {
-  exam: { icon: "calendar", tone: "red", label: "Exam", who: "Goes on your calendar. Only you will see it." },
-  event: { icon: "calendar", tone: "red", label: "Event", who: "Goes on your calendar. Only you will see it." },
+  exam: { icon: "calendar", tone: "red", label: "Exam", who: "With a subject, everyone in it can see and change this. Without one, only you can." },
+  event: { icon: "calendar", tone: "red", label: "Event", who: "With a subject, everyone in it can see and change this. Without one, only you can." },
   task: { icon: "tasks", tone: "brand", label: "Task", who: "Everyone in the subject will see it and may be notified." },
   subject: { icon: "book", tone: "blue", label: "Subject", who: "Classmates will be able to find and join it." },
 };
