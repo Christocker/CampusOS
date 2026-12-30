@@ -35,7 +35,7 @@ export function SubjectDetail({
 }) {
   const [editOpen, setEditOpen] = useState(false);
   const [pending, start] = useTransition();
-  const enroll = useEnroll(subject.id, enrolled);
+  const enroll = useEnroll(subject, enrolled);
   const router = useRouter();
 
   const remove = async () => {

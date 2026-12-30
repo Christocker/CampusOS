@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { GradeResults } from "@/components/grades/GradeResults";
 import { TermCard } from "@/components/grades/TermCard";
+import { useGradeBooks, type SaveStatus } from "@/components/grades/useGradeBooks";
+import { confirmAlert } from "@/components/ui/AlertHost";
+import { Button } from "@/components/ui/Button";
+import { Spinner } from "@/components/ui/Spinner";
 import { Select } from "@/components/ui/Input";
 import { finalGrade, summarizeTerm } from "@/features/grades/calculations";
 import {
@@ -11,27 +15,22 @@ import {
 } from "@/features/grades/defaults";
 import {
   TERMS,
+  TERM_LABELS,
   type ActivityState,
   type CategoryState,
   type GradebookState,
   type GradeSubject,
   type TermKey,
 } from "@/features/grades/types";
+import { cn } from "@/lib/utils";
 
-const isTerm = (term: unknown) =>
-  Array.isArray(term) &&
-  term.length > 0 &&
-  term.every((c) => typeof c?.name === "string" && typeof c.weight === "string" && typeof c.quantity === "string" && Array.isArray(c.activities));
-
-/** Scores left in this tab earlier, ignoring anything unreadable. */
-function loadBooks(key: string): Record<string, GradebookState> {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(key) ?? "{}") as Record<string, GradebookState>;
-    return Object.fromEntries(Object.entries(saved).filter(([, book]) => TERMS.every((term) => isTerm(book?.[term]))));
-  } catch {
-    return {};
-  }
-}
+const STATUS: Record<SaveStatus, string> = {
+  idle: "Scores are saved to your account. Only you can see them.",
+  saving: "Saving…",
+  saved: "Saved to your account. Only you can see your scores.",
+  retrying: "Not saved yet. Keep this page open and it will try again.",
+  refused: "These scores couldn’t be saved. Check that you’re still enrolled in this subject.",
+};
 
 export function GradeCalculator({
   userId,
@@ -49,40 +48,27 @@ export function GradeCalculator({
     return subjects[0]?.id ?? "";
   });
 
-  // Session-only by design, never sent to the server. Kept in the tab's own
-  // storage because phones reload a page after switching apps for a while.
-  const storageKey = `grades:${userId}`;
-  const [books, setBooks] = useState<Record<string, GradebookState>>(() =>
-    Object.fromEntries(
-      subjects.map((subject) => [subject.id, createDefaultGradebook()]),
-    ),
-  );
+  const { books, failed, retry, status, update } = useGradeBooks(userId);
 
-  const [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    setBooks((current) => ({ ...current, ...loadBooks(storageKey) }));
-    setLoaded(true);
-  }, [storageKey]);
-  useEffect(() => {
-    if (!loaded) return;
-    try {
-      sessionStorage.setItem(storageKey, JSON.stringify(books));
-    } catch {
-      // Storage can be full or blocked; the calculator still works.
-    }
-  }, [loaded, storageKey, books]);
+  if (failed) {
+    return (
+      <div className="glass space-y-4 p-5">
+        <p className="text-[16px]">Couldn’t load your scores. Check your connection and try again.</p>
+        <Button onClick={retry}>Try again</Button>
+      </div>
+    );
+  }
+  if (!books) {
+    return (
+      <p className="flex items-center gap-2 px-1 text-[15px] text-muted">
+        <Spinner /> Loading your scores…
+      </p>
+    );
+  }
 
   const activeSubject = subjects.find((subject) => subject.id === subjectId);
   const activeBook = books[subjectId] ?? createDefaultGradebook();
-
-  const updateBook = (
-    updater: (book: GradebookState) => GradebookState,
-  ) => {
-    setBooks((previous) => ({
-      ...previous,
-      [subjectId]: updater(previous[subjectId] ?? createDefaultGradebook()),
-    }));
-  };
+  const updateBook = (updater: (book: GradebookState) => GradebookState) => update(subjectId, updater);
 
   const updateCategory = (
     term: TermKey,
@@ -136,7 +122,14 @@ export function GradeCalculator({
     updateActivity(term, categoryId, index, { max: value });
   };
 
-  const resetTerm = (term: TermKey) => {
+  const resetTerm = async (term: TermKey) => {
+    const ok = await confirmAlert({
+      title: `Reset ${TERM_LABELS[term].toLowerCase()}?`,
+      message: "This erases its saved scores and weights for this subject. This can’t be undone.",
+      confirm: "Reset",
+      destructive: true,
+    });
+    if (!ok) return;
     updateBook((book) => ({ ...book, [term]: createDefaultTerm() }));
   };
 
@@ -173,8 +166,8 @@ export function GradeCalculator({
             </Select>
           </div>
         </div>
-        <p className="mt-3 text-[13px] text-muted">
-          Scores stay until you close CampusOS. They aren&apos;t saved to your account.
+        <p role="status" className={cn("mt-3 text-[13px]", status === "retrying" || status === "refused" ? "text-danger" : "text-muted")}>
+          {STATUS[status]}
         </p>
       </div>
 

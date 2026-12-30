@@ -13,6 +13,7 @@ A free, self-hosted **student operating system** for managing academic life — 
 - **Subjects** — color-coded courses with professor, semester, and description.
 - **Tasks** — full CRUD with priority, status, deadlines, and one-tap completion.
 - **Calendar** — month / week / day views combining tasks and events.
+- **Grade Calculator** — weighted midterm and final grades, saved to each person's account and shown only to them.
 - **Notifications** — phone and laptop pop-ups plus email, with a switch for each on the Profile page. Run `npm run push-keys` once to enable pop-ups.
 - **Ask** — instant answers for "next exam", "due this week" and "overdue". Set `AI_API_KEY` in `.env` to also answer typed questions and turn sentences like "I have a Math exam tomorrow" into a card to check and add. It can also read a photo of a whiteboard, syllabus or class chat; photos are never saved.
 - **Groups** — create/join groups, invite by email, share tasks, and comment.

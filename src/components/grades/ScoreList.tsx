@@ -40,6 +40,7 @@ export function ScoreList({
                   <input
                     type="text"
                     inputMode="decimal"
+                    maxLength={10}
                     aria-label={`${category.name} activity ${index + 1} score`}
                     placeholder="—"
                     value={category.activities[index]?.score ?? ""}
@@ -53,6 +54,7 @@ export function ScoreList({
                   <input
                     type="text"
                     inputMode="decimal"
+                    maxLength={10}
                     aria-label={`${category.name} activity ${index + 1} max score, now ${max}`}
                     placeholder="100"
                     value={category.activities[index]?.max ?? ""}

@@ -43,7 +43,7 @@ export function ItemFormModal({
   subjects: SubjectOption[];
   defaultKind?: ItemKind;
   defaultDate?: Date;
-  task?: Task;
+  task?: Task & { subject?: SubjectOption | null };
   event?: EventRow;
 }) {
   const [kind, setKind] = useState<ItemKind>(event ? (event.type === "EXAM" ? "exam" : "event") : task ? "task" : defaultKind);
@@ -53,6 +53,10 @@ export function ItemFormModal({
   const [deleting, setDeleting] = useState(false);
   const router = useRouter();
   const existing = task ?? event;
+  // Its subject may be one this person has since unenrolled from. Without it in
+  // the list, saving would quietly take the item out of the subject.
+  const current = existing?.subject;
+  const options = current && !subjects.some((s) => s.id === current.id) ? [current, ...subjects] : subjects;
   const isTask = kind === "task";
   const text = TEXT[kind];
   const at = task?.deadline ?? event?.start ?? null;
@@ -89,7 +93,7 @@ export function ItemFormModal({
           <Label htmlFor="subject">{isTask ? "Subject" : "Subject (optional)"}</Label>
           <Select id="subject" name="subjectId" defaultValue={existing?.subjectId ?? ""} required={isTask}>
             <option value="">{isTask ? "Select a subject" : "None"}</option>
-            {subjects.map((s) => (
+            {options.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.classCode ? `[${s.classCode}] ` : ""}
                 {s.name}

@@ -155,9 +155,10 @@ export async function updateEventAction(
   }
 
   if (subjectId) {
-    const subject = await prisma.subject.findUnique({ where: { id: subjectId } });
-    if (!subject) return { error: "Invalid subject." };
-    if (!(await userCanUseSubject(user.id, subject))) {
+    // Whoever added it may keep its subject after unenrolling.
+    const subject = subjectId !== existing.subjectId && (await prisma.subject.findUnique({ where: { id: subjectId } }));
+    if (subject === null) return { error: "Invalid subject." };
+    if (subject && !(await userCanUseSubject(user.id, subject))) {
       return { error: "You are not enrolled in that subject." };
     }
   } else if (existing.userId !== user.id) {

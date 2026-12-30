@@ -15,7 +15,7 @@ export function SubjectCard({
   subject: Subject & { _count?: { tasks: number } };
   enrolled?: boolean;
 }) {
-  const { pending, toggle } = useEnroll(subject.id, !!enrolled);
+  const { pending, toggle } = useEnroll(subject, !!enrolled);
   const details = [
     subject.professor && `Prof. ${subject.professor}`,
     subject._count?.tasks && `${subject._count.tasks} ${subject._count.tasks === 1 ? "task" : "tasks"}`,

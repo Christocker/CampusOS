@@ -44,6 +44,7 @@ export function CategorySettings({
                 <input
                   type="text"
                   inputMode="decimal"
+                  maxLength={10}
                   aria-label={`${category.name} weight percentage`}
                   value={category.weight}
                   onChange={(event) =>
@@ -58,6 +59,7 @@ export function CategorySettings({
                 <input
                   type="text"
                   inputMode="numeric"
+                  maxLength={10}
                   aria-label={`${category.name} quantity`}
                   value={category.quantity}
                   onChange={(event) =>
