@@ -57,7 +57,7 @@ export function CalendarView({
         color: t.subject?.color ?? "#007AFF",
         href: `/tasks/${t.id}`,
       })),
-      ...events.map((e) => ({ id: e.id, title: e.title, date: new Date(e.start), color: EVENT_TYPE[e.type].color, event: e })),
+      ...events.map((e) => ({ id: e.id, title: e.title, date: new Date(e.start), color: e.subject?.color ?? EVENT_TYPE[e.type].color, event: e })),
     ].sort((a, b) => a.date.getTime() - b.date.getTime());
     const map = new Map<string, Item[]>();
     for (const item of items) {

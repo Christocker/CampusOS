@@ -107,8 +107,26 @@ model Subject {
   files       File[]           @relation("SubjectFiles")
   groups      Group[]
   gradeBooks  GradeBook[]
+  classTimes  ClassTime[]
 
   @@index([userId])
+}
+
+/// A class that meets every week, e.g. Mondays 9:00-10:30. Shared by everyone in the subject.
+/// Times are minutes after midnight on the clock, so they never shift with a timezone.
+model ClassTime {
+  id          String   @id @default(cuid())
+  subjectId   String
+  /// 0 = Sunday ... 6 = Saturday, like Date.getDay()
+  day         Int
+  startMinute Int
+  endMinute   Int
+  room        String?
+  createdAt   DateTime @default(now())
+
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([subjectId, day, startMinute])
 }
 
 /// One person's Grade Calculator scores for a subject. Only they can see them.

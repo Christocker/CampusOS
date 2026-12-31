@@ -63,23 +63,23 @@ export function GradeResults({
           accent
         />
         <Stat
-          label="GPA"
+          label="Grade point"
           value={gpa ? gpa.points.toFixed(2) : "—"}
-          hint={gpa ? `${gpa.letter} · US 4.0 scale` : "US 4.0 scale"}
+          hint={gpa ? gpa.remark : "Needs midterms and finals"}
         />
       </div>
 
       <details className="group glass px-4">
         <summary className="flex min-h-[50px] cursor-pointer list-none items-center justify-between text-[15px] font-medium [&::-webkit-details-marker]:hidden">
-          GPA scale
+          Grade point scale
           <Icon name="down" className="size-4 text-muted transition-transform duration-300 group-open:rotate-180" />
         </summary>
-        <div className="grid grid-cols-2 gap-x-4 pb-3.5 gap-y-1.5 text-[14px] text-muted sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-4 pb-3.5 gap-y-1.5 text-[14px] text-muted sm:grid-cols-3">
           {GPA_SCALE.map((entry) => (
-            <div key={entry.letter} className="flex items-center justify-between gap-2">
-              <span>{entry.range}</span>
+            <div key={entry.range} className="flex items-center justify-between gap-2">
+              <span>{entry.range}%</span>
               <span className="font-medium text-ink">
-                {entry.points.toFixed(2)} {entry.letter}
+                {entry.points.toFixed(2)}
               </span>
             </div>
           ))}

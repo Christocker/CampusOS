@@ -17,6 +17,7 @@ const TABS: Item[] = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/tasks", label: "Tasks", icon: "tasks" },
   { href: "/calendar", label: "Calendar", icon: "calendar" },
+  { href: "/schedule", label: "Schedule", icon: "clock" },
   { href: "/subjects", label: "Subjects", icon: "book" },
 ];
 const SIDEBAR: Item[] = [
@@ -25,6 +26,7 @@ const SIDEBAR: Item[] = [
   { href: "/tasks", label: "Tasks", icon: "tasks" },
   { href: "/subjects", label: "Subjects", icon: "book" },
   { href: "/calendar", label: "Calendar", icon: "calendar" },
+  { href: "/schedule", label: "Schedule", icon: "clock" },
   { href: "/progress", label: "Progress", icon: "chart" },
   { href: "/groups", label: "Groups", icon: "users" },
   { href: "/grades", label: "Grades", icon: "calculator" },
@@ -77,9 +79,9 @@ export function Navigation({ subjects, name, isAdmin }: { subjects: SubjectOptio
         <div className="chrome pointer-events-auto relative flex h-[66px] w-full max-w-[440px] rounded-full p-[5px]">
           <span className="pointer-events-none absolute inset-[5px]">
             <span
-              className="block h-full w-1/5 rounded-full bg-brand/[0.13] transition-[transform,opacity] duration-[450ms] ease-[var(--ease)]"
+              className="block h-full w-1/6 rounded-full bg-brand/[0.13] transition-[transform,opacity] duration-[450ms] ease-[var(--ease)]"
               style={{
-                // The create button occupies the middle slot.
+                // The create button occupies the third slot.
                 transform: `translateX(${Math.max(0, tab < 2 ? tab : tab + 1) * 100}%)`,
                 opacity: tab < 0 ? 0 : 1,
               }}

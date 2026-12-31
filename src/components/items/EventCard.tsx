@@ -10,7 +10,9 @@ import type { EventRow } from "@/lib/items";
 /** An exam or event in a list of tasks. Tapping it opens it for editing. */
 export function EventCard({ event, past, subjects }: { event: EventRow; past: boolean; subjects: SubjectOption[] }) {
   const [open, setOpen] = useState(false);
-  const { label, color } = EVENT_TYPE[event.type];
+  const { label, color: typeColor } = EVENT_TYPE[event.type];
+  // Match the subject, as tasks do; the type color is for events without one.
+  const color = event.subject?.color ?? typeColor;
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="press-row flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-left">
