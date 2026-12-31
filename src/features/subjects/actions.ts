@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
+import { parseOptionalClass } from "@/features/schedule/time";
 import { subjectSchema, type ActionState } from "@/features/shared/validations";
 
 function parseSubjectForm(formData: FormData) {
@@ -42,6 +43,8 @@ export async function createSubjectAction(
   const parsed = parseSubjectForm(formData);
   if (!parsed.success) return fieldError(parsed);
   const { name, classCode, professor, semester, color, description } = parsed.data;
+  const meets = parseOptionalClass(formData);
+  if (meets && "error" in meets) return { error: meets.error };
 
   try {
     await prisma.subject.create({
@@ -58,6 +61,10 @@ export async function createSubjectAction(
         enrollments: {
           create: { userId: user.id },
         },
+        // One weekly class for each picked day.
+        classTimes: meets
+          ? { create: meets.days.map((day) => ({ day, startMinute: meets.startMinute, endMinute: meets.endMinute, room: meets.room })) }
+          : undefined,
       },
     });
   } catch (err) {
@@ -66,6 +73,7 @@ export async function createSubjectAction(
   }
 
   revalidatePath("/subjects");
+  revalidatePath("/schedule");
   revalidatePath("/");
   return { ok: true };
 }

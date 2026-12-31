@@ -5,20 +5,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/session";
 import { userCanUseSubject } from "@/lib/enrollment";
-import { toMinutes } from "./time";
+import { parseClass } from "./time";
 import type { ActionState } from "@/features/shared/validations";
-
-function parseClass(formData: FormData) {
-  const days = [...new Set(formData.getAll("day").map(String))].filter((d) => /^[0-6]$/.test(d)).map(Number);
-  const startMinute = toMinutes(String(formData.get("start") ?? ""));
-  const endMinute = toMinutes(String(formData.get("end") ?? ""));
-  const room = String(formData.get("room") ?? "").trim().toUpperCase();
-  if (!days.length) return { error: "Pick at least one day." };
-  if (startMinute === null || endMinute === null) return { error: "Start and end times are required." };
-  if (endMinute <= startMinute) return { error: "End must be after the start." };
-  if (room.length > 60) return { error: "Room is too long." };
-  return { days, startMinute, endMinute, room: room || null };
-}
 
 async function subjectError(userId: string, subjectId: string): Promise<string | null> {
   if (!subjectId) return "Pick a subject.";

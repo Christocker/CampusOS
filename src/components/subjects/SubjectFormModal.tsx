@@ -1,11 +1,14 @@
 "use client";
 
+import { useState, type FormEvent } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { FieldError, FormError, Input, Label, Select, Textarea } from "@/components/ui/Input";
 import { SheetActions } from "@/components/ui/FormSheet";
 import { Icon } from "@/components/ui/Icon";
 import { useFormSheet } from "@/hooks/useFormSheet";
 import { createSubjectAction, updateSubjectAction } from "@/features/subjects/actions";
+import { ClassTimeFields } from "@/components/schedule/ClassTimeFields";
+import { parseOptionalClass } from "@/features/schedule/time";
 import { SUBJECT_COLORS } from "@/lib/constants";
 import type { Subject } from "@prisma/client";
 
@@ -13,10 +16,19 @@ export function SubjectFormModal({ onClose, subject }: { onClose: () => void; su
   const { state, formAction, pending, sheet, close } = useFormSheet(
     subject ? updateSubjectAction.bind(null, subject.id) : createSubjectAction,
   );
+  const [problem, setProblem] = useState<string | null>(null);
+
+  // Checked here first, because a round trip would reset the form.
+  const check = (e: FormEvent<HTMLFormElement>) => {
+    const parsed = parseOptionalClass(new FormData(e.currentTarget));
+    const wrong = parsed && "error" in parsed ? (parsed.error ?? null) : null;
+    setProblem(wrong);
+    if (wrong) e.preventDefault();
+  };
 
   return (
     <Modal ref={sheet} onClose={onClose} title={subject ? "Edit subject" : "New subject"}>
-      <form action={formAction} className="flex flex-col gap-4">
+      <form action={formAction} onSubmit={check} className="flex flex-col gap-4">
         <div>
           <Label htmlFor="name">Name</Label>
           <Input id="name" name="name" defaultValue={subject?.name} placeholder="e.g. DIGITAL ELECTRONICS" autoCapitalize="characters" maxLength={60} required />
@@ -41,6 +53,12 @@ export function SubjectFormModal({ onClose, subject }: { onClose: () => void; su
             </Select>
           </div>
         </div>
+        {!subject && (
+          <>
+            <ClassTimeFields />
+            <p className="-mt-2 px-1 text-[13px] text-muted">Repeats every week in the Schedule of everyone enrolled. You can add or change times there.</p>
+          </>
+        )}
         <fieldset>
           <legend className="mb-2 px-1 text-[13px] font-medium text-muted">Color</legend>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(44px,1fr))] justify-items-center gap-2">
@@ -69,7 +87,7 @@ export function SubjectFormModal({ onClose, subject }: { onClose: () => void; su
           <Label htmlFor="description">Description</Label>
           <Textarea id="description" name="description" defaultValue={subject?.description ?? ""} placeholder="OPTIONAL" autoCapitalize="characters" maxLength={500} />
         </div>
-        <FormError>{state.error}</FormError>
+        <FormError>{problem ?? state.error}</FormError>
         <SheetActions onCancel={close} pending={pending} label={subject ? "Save changes" : "Create subject"} />
       </form>
     </Modal>
